@@ -34,6 +34,8 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   scroll-padding-top: 1.5rem;
+  /* Riscontro al tocco nel tono del marchio invece dell'azzurro predefinito di Android. */
+  -webkit-tap-highlight-color: rgb(83 24 39 / 0.12);
 }
 
 @media (prefers-reduced-motion: no-preference) {

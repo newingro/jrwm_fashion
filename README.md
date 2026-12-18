@@ -119,6 +119,7 @@ più contenere «bozza») e imposta l’approvazione `logo` dopo il riscontro sc
 | `npm run test:sostituzione` | sostituzione della copertina dall’originale alla build |
 | `npm run test:negativi` | verifica che i controlli si accorgano degli errori |
 | `npm run test:tutto` | build demo e tutte le prove |
+| `npm run video:demo` | dopo `build:demo`, due video muti della demo (telefono 1080×2338 e computer 1920×1080) in `test-risultati/video/`; serve ffmpeg |
 
 Le prove nel browser usano Playwright con Chromium: se manca, si installa con
 `npx playwright install chromium`. I risultati dettagliati finiscono in

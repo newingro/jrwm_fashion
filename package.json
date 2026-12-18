@@ -25,7 +25,8 @@
     "test:layout": "node test/layout-lookbook.mjs",
     "test:sostituzione": "node test/sostituzione.mjs",
     "test:negativi": "node test/controlli-negativi.mjs",
-    "test:tutto": "npm run build:demo && npm test && npm run test:layout && npm run test:sostituzione && npm run test:negativi"
+    "test:tutto": "npm run build:demo && npm test && npm run test:layout && npm run test:sostituzione && npm run test:negativi",
+    "video:demo": "node scripts/video-demo.mjs"
   },
   "dependencies": {
     "astro": "7.5.2"
