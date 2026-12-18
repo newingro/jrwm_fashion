@@ -1,0 +1,9 @@
+---
+import Pagina from '../layouts/Pagina.astro';
+import Cookie from '../contenuti/it/Cookie.astro';
+import { legale } from '../lib/sito';
+import { it as t } from '../testi/it';
+---
+<Pagina titolo="Cookie e strumenti del sito" titoloPagina={t.seo.cookie.titolo} descrizione={t.seo.cookie.descrizione} percorso="/cookie/" aggiornamento={legale.aggiornamento.cookie}>
+  <Cookie />
+</Pagina>

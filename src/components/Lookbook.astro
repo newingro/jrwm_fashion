@@ -1,0 +1,191 @@
+---
+import Occhiello from './Occhiello.astro';
+import Titolo from './Titolo.astro';
+import Freccia from './Freccia.astro';
+import { immagini, numero } from '../lib/sito';
+import { disposizione, misure } from '../lib/griglia.mjs';
+import { it as t } from '../testi/it';
+
+const foto = immagini.lookbook;
+const posti = disposizione(foto.length);
+const conIA = foto.some((f) => f.ia);
+const l = t.lookbook;
+---
+<section id="lookbook" class="lookbook sezione" aria-labelledby="lookbook-titolo">
+  <div class="contenitore">
+    <div class="lookbook__testa">
+      <div class="lookbook__titoli">
+        <Occhiello>{l.occhiello}</Occhiello>
+        <Titolo id="lookbook-titolo" class="titolo-sezione" riga={l.titolo.riga} corsivo={l.titolo.corsivo} />
+      </div>
+      <p class="lookbook__intro">{l.testo}</p>
+    </div>
+
+    <ol class="lookbook__griglia" data-galleria>
+      {foto.map((f, i) => (
+        <li class:list={['lookbook__voce', `d-${posti[i].desktop}`, `m-${posti[i].mobile}`]}>
+          <a
+            class="lookbook__link"
+            href={f.src}
+            data-voce
+            data-titolo={f.titolo}
+            data-numero={numero(i + 1)}
+            data-srcset={f.srcset}
+            data-larghezza={f.larghezza}
+            data-altezza={f.altezza}
+            data-ia={f.ia ? 'si' : 'no'}
+          >
+            <span
+              class="lookbook__cornice"
+              style={`--pos-desktop: ${f.posizioneDesktop}; --pos-mobile: ${f.posizioneMobile};`}
+            >
+              <img
+                src={f.src}
+                srcset={f.srcset}
+                sizes={misure(posti[i])}
+                width={f.larghezza}
+                height={f.altezza}
+                alt={f.alt}
+                loading="lazy"
+                decoding="async"
+              />
+            </span>
+            <span class="lookbook__didascalia">
+              <span class="lookbook__numero">{numero(i + 1)}</span>
+              <span class="lookbook__nome">{f.titolo}</span>
+              <span class="sr-only">, {l.ingrandisci}</span>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ol>
+
+    {conIA && <p class="didascalia-ia lookbook__nota">{t.didascalieIA.lookbook}</p>}
+  </div>
+
+  <dialog class="lightbox" data-lightbox aria-label={t.lightbox.etichetta}>
+    <div class="lightbox__barra">
+      <p class="lightbox__contatore" aria-hidden="true"><span data-attuale></span> / <span data-totale></span></p>
+      <p class="sr-only" aria-live="polite" data-stato></p>
+      <button class="lightbox__chiudi link-freccia" type="button" data-chiudi>
+        <span class="sottolineato">{t.lightbox.chiudi}</span>
+        <svg class="freccia" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.3"></path></svg>
+      </button>
+    </div>
+    <figure class="lightbox__figura" data-figura>
+      <img data-immagine alt="" sizes="(orientation: portrait) 100vw, 72vh" />
+    </figure>
+    <div class="lightbox__piede">
+      <button class="lightbox__nav link-freccia link-freccia--sinistra" type="button" data-precedente>
+        <Freccia direzione="sinistra" /><span>{t.lightbox.precedente}</span>
+      </button>
+      <p class="lightbox__didascalia">
+        <span class="lookbook__numero" data-numero></span>
+        <span class="lightbox__titolo" data-titolo></span>
+        <span class="lightbox__ia didascalia-ia" data-nota-ia hidden>{t.didascalieIA.lookbook}</span>
+      </p>
+      <button class="lightbox__nav link-freccia link-freccia--destra" type="button" data-successiva>
+        <span>{t.lightbox.successiva}</span><Freccia direzione="destra" />
+      </button>
+    </div>
+  </dialog>
+</section>
+
+<script>
+  // Dialog nativo per ingrandire il lookbook. Senza script ogni foto resta un
+  // link all'immagine intera. Nessun dato interno: tutto si legge dal markup.
+  const galleria = document.querySelector<HTMLElement>('[data-galleria]');
+  const dialog = document.querySelector<HTMLDialogElement>('[data-lightbox]');
+
+  if (galleria && dialog && typeof dialog.showModal === 'function') {
+    const voci = Array.from(galleria.querySelectorAll<HTMLAnchorElement>('[data-voce]'));
+    const $ = <T extends Element>(sel: string) => dialog.querySelector<T>(sel)!;
+    const img = $<HTMLImageElement>('[data-immagine]');
+    const figura = $<HTMLElement>('[data-figura]');
+    const attuale = $<HTMLElement>('[data-attuale]');
+    const totale = $<HTMLElement>('[data-totale]');
+    const stato = $<HTMLElement>('[data-stato]');
+    const numero = $<HTMLElement>('[data-numero]');
+    const titolo = $<HTMLElement>('[data-titolo]');
+    const notaIA = $<HTMLElement>('[data-nota-ia]');
+    const chiudi = $<HTMLButtonElement>('[data-chiudi]');
+    const precedente = $<HTMLButtonElement>('[data-precedente]');
+    const successiva = $<HTMLButtonElement>('[data-successiva]');
+    const n = voci.length;
+    const due = (x: number) => String(x).padStart(2, '0');
+    let corrente = 0;
+    let origine: HTMLElement | null = null;
+
+    totale.textContent = due(n);
+    precedente.hidden = successiva.hidden = n < 2;
+
+    const mostra = (i: number) => {
+      corrente = (i + n) % n;
+      const v = voci[corrente];
+      const miniatura = v.querySelector('img')!;
+      img.removeAttribute('src');
+      img.srcset = v.dataset.srcset || '';
+      img.src = v.href;
+      img.width = Number(v.dataset.larghezza);
+      img.height = Number(v.dataset.altezza);
+      img.alt = miniatura.alt;
+      attuale.textContent = due(corrente + 1);
+      numero.textContent = v.dataset.numero || '';
+      titolo.textContent = v.dataset.titolo || '';
+      notaIA.hidden = v.dataset.ia !== 'si';
+      stato.textContent = `${corrente + 1} di ${n}: ${v.dataset.titolo}`;
+    };
+
+    voci.forEach((v, i) => {
+      v.setAttribute('aria-haspopup', 'dialog');
+      v.addEventListener('click', (e) => {
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        origine = v;
+        mostra(i);
+        document.documentElement.classList.add('lightbox-aperto');
+        dialog.showModal();
+        chiudi.focus();
+      });
+    });
+
+    dialog.addEventListener('close', () => {
+      document.documentElement.classList.remove('lightbox-aperto');
+      origine?.focus();
+    });
+    chiudi.addEventListener('click', () => dialog.close());
+    precedente.addEventListener('click', () => mostra(corrente - 1));
+    successiva.addEventListener('click', () => mostra(corrente + 1));
+    dialog.addEventListener('keydown', (e) => {
+      if (n < 2) return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        mostra(corrente + 1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        mostra(corrente - 1);
+      }
+    });
+    // Clic sullo sfondo (fuori da immagine e controlli) chiude.
+    dialog.addEventListener('click', (e) => {
+      if (e.target === dialog || e.target === figura) dialog.close();
+    });
+
+    // Scorrimento orizzontale col dito: opzione in più rispetto ai pulsanti.
+    let x0: number | null = null;
+    let y0 = 0;
+    figura.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') return;
+      x0 = e.clientX;
+      y0 = e.clientY;
+    });
+    figura.addEventListener('pointerup', (e) => {
+      if (x0 === null || n < 2) return;
+      const dx = e.clientX - x0;
+      const dy = e.clientY - y0;
+      x0 = null;
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) mostra(corrente + (dx < 0 ? 1 : -1));
+    });
+    figura.addEventListener('pointercancel', () => (x0 = null));
+  }
+</script>

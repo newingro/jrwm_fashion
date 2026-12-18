@@ -1,0 +1,196 @@
+---
+// Bozza di informativa (Reg. UE 2016/679, artt. 12-13) costruita sul sito reale:
+// nessun modulo, nessun cookie, nessuno strumento di terze parti prima del clic.
+// I dati che dipendono da JRWM o dai fornitori arrivano da dati/legale.json:
+// finché sono null compaiono come note di revisione e il rilascio resta bloccato.
+import NotaRevisione from '../../components/NotaRevisione.astro';
+import { ambiente, azienda, legale, mailto } from '../../lib/sito';
+
+const s = azienda.showroom;
+const soc = azienda.societa;
+const p = legale.privacy;
+const basiDaConfermare = p.basiGiuridiche.stato !== 'confermata';
+const dpo = p.dpo as null | false | { nome: string; email: string };
+const altri = p.altriDestinatari as null | false | string[];
+const trasferimenti = p.trasferimentiExtraSEE as null | false | string;
+const decisioni = p.decisioniAutomatizzate as null | false | string;
+---
+{ambiente.noteRevisione && (
+  <NotaRevisione>
+    Bozza da rivedere con JRWM S.r.l. prima della pubblicazione. Confrontare con il Reg. UE 2016/679, artt. 12–13. I
+    dati evidenziati vanno forniti dal titolare o dai fornitori di hosting e posta.
+  </NotaRevisione>
+)}
+
+<p>
+  Questa informativa spiega come JRWM S.r.l. tratta i dati personali di chi visita il sito di JRWM Fashion o contatta lo
+  showroom di Prato per telefono o per email. Il sito non ha moduli di contatto, aree riservate, newsletter, strumenti di
+  statistica o di profilazione.
+</p>
+
+<h2>Titolare del trattamento</h2>
+<p>
+  Il titolare è JRWM S.r.l., partita IVA e codice fiscale {azienda.partitaIva}, con sede legale in{' '}
+  {soc.sedeLegale ? soc.sedeLegale : <NotaRevisione inline>indirizzo della sede legale da visura</NotaRevisione>}.
+</p>
+<p>
+  Per qualsiasi richiesta sui tuoi dati puoi scrivere a{' '}
+  {soc.contattoPrivacy ? (
+    <a href={`mailto:${soc.contattoPrivacy}`}>{soc.contattoPrivacy}</a>
+  ) : (
+    <NotaRevisione inline>recapito per le richieste privacy, anche {s.email} se confermato</NotaRevisione>
+  )}{' '}
+  oppure chiamare lo showroom al <a href={s.tel}>{s.telefono}</a>.
+</p>
+
+{dpo === null && (
+  <>
+    <h2>Responsabile della protezione dei dati</h2>
+    <NotaRevisione>
+      Indicare se JRWM S.r.l. ha nominato un responsabile della protezione dei dati (DPO) e i suoi contatti. Se non è
+      nominato, questa sezione viene omessa.
+    </NotaRevisione>
+  </>
+)}
+{dpo && (
+  <>
+    <h2>Responsabile della protezione dei dati</h2>
+    <p>
+      Il responsabile della protezione dei dati è {dpo.nome}, che puoi contattare a{' '}
+      <a href={`mailto:${dpo.email}`}>{dpo.email}</a>.
+    </p>
+  </>
+)}
+
+<h2>Quali dati trattiamo e perché</h2>
+
+<h3>Dati di navigazione</h3>
+<p>
+  Quando apri le pagine del sito, il server che lo ospita riceve e registra automaticamente alcuni dati tecnici
+  necessari per trasmetterle:{' '}
+  {p.hosting.datiNeiLog ? (
+    p.hosting.datiNeiLog
+  ) : (
+    <NotaRevisione inline>
+      campi effettivamente registrati nei log dell’hosting definitivo (ad esempio indirizzo IP, data e ora, pagina
+      richiesta, browser, esito)
+    </NotaRevisione>
+  )}
+  .
+</p>
+<p>
+  Questi dati servono a rendere disponibile il sito, a garantirne la sicurezza e a individuare eventuali abusi. Non sono
+  usati per profilarti né incrociati con altre informazioni. Base giuridica: {p.basiGiuridiche.navigazione}.
+  {basiDaConfermare && <NotaRevisione inline>base giuridica proposta, da confermare</NotaRevisione>}
+</p>
+<p>
+  Conservazione:{' '}
+  {p.hosting.conservazioneLog ? (
+    p.hosting.conservazioneLog
+  ) : (
+    <NotaRevisione inline>durata o criterio di conservazione dei log indicati dal fornitore di hosting</NotaRevisione>
+  )}
+  .
+</p>
+
+<h3>Richieste per email e telefono</h3>
+<p>
+  Se scrivi a <a href={mailto}>{s.email}</a> o chiami lo showroom, trattiamo i dati che ci comunichi, come nome,
+  negozio o azienda, recapiti e contenuto della richiesta, per risponderti e, se lo chiedi, per organizzare una visita.
+  Base giuridica: {p.basiGiuridiche.richieste}.
+  {basiDaConfermare && <NotaRevisione inline>base giuridica proposta, da confermare</NotaRevisione>}
+</p>
+<p>
+  Conservazione:{' '}
+  {p.posta.conservazioneRichieste ? (
+    p.posta.conservazioneRichieste
+  ) : (
+    <NotaRevisione inline>per quanto tempo JRWM conserva email e appunti delle telefonate, o con quale criterio</NotaRevisione>
+  )}
+  .
+</p>
+
+<h3>Indicazioni stradali</h3>
+<p>
+  Il sito non incorpora mappe e non contatta Google finché non scegli di aprire le indicazioni o la scheda dello
+  showroom. Da quel momento sei su un servizio di Google, che tratta i dati secondo la propria informativa.
+</p>
+
+<h2>Conferimento dei dati</h2>
+<p>
+  I dati di navigazione sono necessari per mostrarti le pagine. I dati che ci invii con una richiesta sono facoltativi:
+  senza un recapito, però, non possiamo risponderti.
+</p>
+
+<h2>Chi riceve i dati</h2>
+<p>
+  I dati sono trattati dal personale di JRWM S.r.l. autorizzato e dai fornitori che ci aiutano a erogare il servizio,
+  che agiscono come responsabili del trattamento:
+</p>
+<ul>
+  <li>
+    hosting del sito:{' '}
+    {p.hosting.fornitore ? (
+      <>
+        {p.hosting.fornitore}
+        {p.hosting.ubicazioneDati && `, con server in ${p.hosting.ubicazioneDati}`}
+      </>
+    ) : (
+      <NotaRevisione inline>nome, sede e ubicazione dei server del fornitore di hosting e CDN</NotaRevisione>
+    )}
+    ;
+  </li>
+  <li>
+    posta elettronica:{' '}
+    {p.posta.fornitore ? p.posta.fornitore : <NotaRevisione inline>fornitore della casella {s.email}</NotaRevisione>}
+    {altri && altri.length ? ';' : '.'}
+  </li>
+  {altri && altri.map((a, i) => <li>{a}{i === altri.length - 1 ? '.' : ';'}</li>)}
+</ul>
+{altri === null && (
+  <NotaRevisione>Indicare altri destinatari (consulenti, gestionale, centralino) oppure confermare che non ce ne sono.</NotaRevisione>
+)}
+<p>I dati possono essere comunicati alle autorità quando lo prevede la legge. Non sono diffusi né venduti.</p>
+
+<h2>Trasferimenti fuori dallo Spazio economico europeo</h2>
+{trasferimenti === null && (
+  <NotaRevisione>
+    Verificare con i fornitori di hosting e posta se i dati escono dallo Spazio economico europeo e, in quel caso, con
+    quali garanzie (decisione di adeguatezza, clausole contrattuali tipo).
+  </NotaRevisione>
+)}
+{trasferimenti === false && <p>I dati non sono trasferiti fuori dallo Spazio economico europeo.</p>}
+{typeof trasferimenti === 'string' && <p>{trasferimenti}</p>}
+
+<h2>Decisioni automatizzate</h2>
+{decisioni === null && (
+  <NotaRevisione>
+    Confermare che non sono previste decisioni basate unicamente su trattamenti automatizzati, compresa la profilazione:
+    il sito non ne usa.
+  </NotaRevisione>
+)}
+{decisioni === false && <p>Non adottiamo decisioni basate unicamente su trattamenti automatizzati, compresa la profilazione.</p>}
+{typeof decisioni === 'string' && <p>{decisioni}</p>}
+
+<h2>I tuoi diritti</h2>
+<p>
+  Puoi chiedere di accedere ai tuoi dati, di correggerli o cancellarli, di limitarne il trattamento e, nei casi
+  previsti, di riceverli in un formato di uso comune (artt. 15–20 del Regolamento). Puoi opporti ai trattamenti basati
+  sul legittimo interesse (art. 21). Se un trattamento si basa sul consenso, puoi revocarlo quando vuoi, senza effetti
+  su quanto avvenuto prima della revoca.
+</p>
+<p>
+  Per esercitare i diritti usa i recapiti indicati nella sezione sul titolare. Ti risponderemo entro un mese dalla
+  richiesta, termine che può essere prorogato nei casi previsti dall’art. 12 del Regolamento.
+</p>
+<p>
+  Se ritieni che il trattamento non rispetti la normativa, puoi presentare reclamo al Garante per la protezione dei dati
+  personali (<a href="https://www.garanteprivacy.it/" rel="noreferrer">garanteprivacy.it</a>) o all’autorità di
+  controllo del Paese in cui vivi o lavori.
+</p>
+
+<h2>Cookie</h2>
+<p>Il sito non usa cookie di profilazione né di statistica. I dettagli sono nella <a href="/cookie/">pagina sui cookie</a>.</p>
+
+<h2>Aggiornamenti</h2>
+<p>Questa informativa viene aggiornata quando cambiano i trattamenti. La data in alto indica l’ultima revisione.</p>

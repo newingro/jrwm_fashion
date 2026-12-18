@@ -1,0 +1,22 @@
+---
+// Segnala un dato ancora da confermare. Esiste solo nelle versioni di anteprima:
+// se una build di rilascio prova a mostrarla, la build si ferma.
+import { ambiente } from '../lib/sito';
+import { it as t } from '../testi/it';
+
+interface Props {
+  inline?: boolean;
+  chiaro?: boolean;
+}
+const { inline = false, chiaro = false } = Astro.props;
+if (!ambiente.noteRevisione) {
+  throw new Error(
+    `Nota di revisione in una build di ${ambiente.modalita} (${Astro.url.pathname}): completa i dati mancanti in dati/ prima di pubblicare.`,
+  );
+}
+const Tag = inline ? 'span' : 'div';
+---
+<Tag class:list={['nota-revisione', { 'nota-revisione--inline': inline, 'nota-revisione--chiaro': chiaro }]} role="note">
+  <span class="nota-revisione__etichetta">{t.revisione}</span>
+  <span class="nota-revisione__testo"><slot /></span>
+</Tag>

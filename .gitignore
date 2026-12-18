@@ -1,0 +1,19 @@
+node_modules/
+dist/
+dist-*/
+.astro/
+test-risultati/
+# Originali delle foto: mai nel repository né nel sito.
+originali/
+*.png
+*.tif
+*.tiff
+*.heic
+*.psd
+.env
+.env.*
+.DS_Store
+
+# Brief e tavole di riferimento: materiale interno, resta nel kit e non va nel repository.
+docs/brief/
+docs/riferimenti/

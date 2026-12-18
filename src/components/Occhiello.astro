@@ -1,0 +1,7 @@
+---
+interface Props {
+  chiaro?: boolean;
+}
+const { chiaro = false } = Astro.props;
+---
+<p class:list={['occhiello', { 'occhiello--chiaro': chiaro }]}><slot /></p>

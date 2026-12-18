@@ -1,0 +1,34 @@
+---
+import Base from '../layouts/Base.astro';
+import Occhiello from '../components/Occhiello.astro';
+import Titolo from '../components/Titolo.astro';
+import Freccia from '../components/Freccia.astro';
+import LinkEsterno from '../components/LinkEsterno.astro';
+import { azienda, sezioniPresenti, indirizzoBreve } from '../lib/sito';
+import { it as t } from '../testi/it';
+
+const n = t.nonTrovata;
+const s = azienda.showroom;
+---
+<Base titolo={t.seo.nonTrovata.titolo} descrizione={t.seo.nonTrovata.descrizione}>
+  <section class="pagina contenitore non-trovata" aria-labelledby="pagina-titolo">
+    <Occhiello>{n.occhiello}</Occhiello>
+    <Titolo livello={1} id="pagina-titolo" class="pagina__titolo" riga={n.titolo.riga} corsivo={n.titolo.corsivo} />
+    <div class="testo-lungo">
+      <p class="pagina__data">{n.testo}</p>
+      <p>Showroom: {indirizzoBreve}.</p>
+    </div>
+    <div class="non-trovata__azioni">
+      <a class="pulsante pulsante--vino link-freccia" href="/"><span>{n.home}</span><Freccia direzione="destra" /></a>
+      <LinkEsterno class="link-sottolineato link-freccia" href={s.indicazioni}>
+        <span class="sottolineato">{t.contatti.indicazioni}</span><Freccia />
+      </LinkEsterno>
+      <a class="link-sottolineato" href={s.tel}><span class="sottolineato">{s.telefono}</span></a>
+    </div>
+    <ul class="non-trovata__sezioni" aria-label="Sezioni della home">
+      {sezioniPresenti.lookbook && <li><a class="link-nav" href="/#lookbook">{t.nav.lookbook}</a></li>}
+      <li><a class="link-nav" href="/#showroom">{t.nav.showroom}</a></li>
+      <li><a class="link-nav" href="/#contatti">{t.nav.contatti}</a></li>
+    </ul>
+  </section>
+</Base>

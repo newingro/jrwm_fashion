@@ -1,0 +1,22 @@
+---
+// Frecce sottili disegnate in SVG, sempre decorative (il testo accanto dà il significato).
+interface Props {
+  direzione?: 'diagonale' | 'giu' | 'sinistra' | 'destra';
+  class?: string;
+}
+const { direzione = 'diagonale', class: classe = '' } = Astro.props;
+const percorsi = {
+  diagonale: 'M4.5 11.5 11.5 4.5M5.75 4.5h5.75v5.75',
+  giu: 'M8 3v10M4 9l4 4 4-4',
+  sinistra: 'M13 8H3M7 4 3 8l4 4',
+  destra: 'M3 8h10M9 4l4 4-4 4',
+};
+---
+<svg
+  class:list={['freccia', `freccia--${direzione}`, classe]}
+  viewBox="0 0 16 16"
+  width="16"
+  height="16"
+  aria-hidden="true"
+  focusable="false"
+><path d={percorsi[direzione]} fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="square"></path></svg>

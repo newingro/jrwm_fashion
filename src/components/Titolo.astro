@@ -1,0 +1,16 @@
+---
+// Titolo in Bodoni con una sola parte in corsivo.
+interface Props {
+  livello?: 1 | 2;
+  id?: string;
+  riga: string;
+  corsivo: string;
+  aCapo?: boolean;
+  class?: string;
+}
+const { livello = 2, id, riga, corsivo, aCapo = false, class: classe } = Astro.props;
+const Tag = `h${livello}` as 'h1' | 'h2';
+---
+<Tag id={id} class:list={['titolo', { 'titolo--a-capo': aCapo }, classe]}>
+  <span class="titolo__riga">{riga}</span> <em>{corsivo}</em>
+</Tag>

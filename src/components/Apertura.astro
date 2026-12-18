@@ -1,0 +1,69 @@
+---
+import Freccia from './Freccia.astro';
+import LinkEsterno from './LinkEsterno.astro';
+import Occhiello from './Occhiello.astro';
+import { azienda, immagini, sezioniPresenti } from '../lib/sito';
+import { it as t } from '../testi/it';
+
+const foto = immagini.copertina;
+const a = t.apertura;
+const stile = foto ? `--pos-desktop: ${foto.posizioneDesktop}; --pos-mobile: ${foto.posizioneMobile};` : undefined;
+---
+<section class:list={['apertura', { 'apertura--senza-foto': !foto }]} aria-labelledby="apertura-titolo" style={stile}>
+  {foto && (
+    <img
+      class="apertura__foto"
+      src={foto.src}
+      srcset={foto.srcset}
+      sizes="(max-width: 47.99rem) 56rem, 100vw"
+      width={foto.larghezza}
+      height={foto.altezza}
+      alt={foto.alt}
+      fetchpriority="high"
+      decoding="async"
+      aria-describedby={foto.ia ? 'apertura-didascalia' : undefined}
+    />
+  )}
+  {foto && (
+    <script is:inline>
+      // Le foto appena sotto la piega aspettano la foto di apertura, così non le
+      // tolgono banda su reti lente. Senza script si caricano normalmente.
+      (function () {
+        var img = document.querySelector('.apertura__foto');
+        if (!img || img.complete || location.hash) return;
+        var h = document.documentElement;
+        var via = function () { h.classList.remove('attesa-apertura'); };
+        h.classList.add('attesa-apertura');
+        img.addEventListener('load', via);
+        img.addEventListener('error', via);
+        addEventListener('scroll', via, { once: true, passive: true });
+        addEventListener('hashchange', via);
+        setTimeout(via, 4000);
+      })();
+    </script>
+  )}
+  {foto && <div class="apertura__velo" aria-hidden="true"></div>}
+
+  <div class="apertura__contenuto contenitore">
+    <Occhiello chiaro><span>{a.occhiello[0]}</span><span class="occhiello__separatore" aria-hidden="true">/</span><span class="sr-only">, </span><span>{a.occhiello[1]}</span></Occhiello>
+    <h1 id="apertura-titolo" class="apertura__titolo">
+      <span class="titolo__riga">{a.titolo.riga}</span> <em>{a.titolo.corsivo}</em>
+    </h1>
+    <p class="apertura__testo">{a.testo}</p>
+    <div class="apertura__azioni">
+      <LinkEsterno class="pulsante pulsante--avorio link-freccia" href={azienda.showroom.indicazioni}>
+        <span>{a.indicazioni}</span><Freccia />
+      </LinkEsterno>
+      <a class="link-sottolineato link-sottolineato--chiaro" href={azienda.showroom.tel}>
+        <span class="sottolineato">{a.chiama}</span><span class="sr-only">: {azienda.showroom.telefono}</span>
+      </a>
+    </div>
+    {foto?.ia && <p class="apertura__didascalia" id="apertura-didascalia">{t.didascalieIA.hero}</p>}
+  </div>
+
+  {sezioniPresenti.lookbook && (
+    <a class="apertura__lookbook link-freccia link-freccia--giu" href="#lookbook">
+      <span>{a.lookbook}</span><Freccia direzione="giu" />
+    </a>
+  )}
+</section>

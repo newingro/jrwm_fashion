@@ -1,0 +1,9 @@
+---
+import Pagina from '../layouts/Pagina.astro';
+import Privacy from '../contenuti/it/Privacy.astro';
+import { legale } from '../lib/sito';
+import { it as t } from '../testi/it';
+---
+<Pagina titolo="Informativa privacy" titoloPagina={t.seo.privacy.titolo} descrizione={t.seo.privacy.descrizione} percorso="/privacy/" aggiornamento={legale.aggiornamento.privacy}>
+  <Privacy />
+</Pagina>

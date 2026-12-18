@@ -1,0 +1,130 @@
+---
+// Note legali: informazioni obbligatorie sul sito della società (art. 2250 c.c.,
+// art. 35 DPR 633/1972) dai dati in dati/azienda.json. Nessun dato è dedotto:
+// la sede dello showroom non è la sede legale finché la visura non lo conferma.
+import NotaRevisione from '../../components/NotaRevisione.astro';
+import { ambiente, azienda, immagini, legale, mailto } from '../../lib/sito';
+
+const s = azienda.showroom;
+const soc = azienda.societa;
+const titolarita = legale.noteLegali.titolaritaContenuti as null | string;
+const conIA = [immagini.copertina, ...immagini.lookbook, immagini.showroom, immagini.facciata].some((i) => i?.ia);
+---
+{ambiente.noteRevisione && (
+  <NotaRevisione>
+    Bozza da completare con visura aggiornata e dati forniti da JRWM S.r.l. Riferimenti: art. 2250 c.c. e art. 35 DPR
+    633/1972, da verificare sui dati della società.
+  </NotaRevisione>
+)}
+
+<h2>Dati della società</h2>
+<dl>
+  <dt>Denominazione</dt>
+  <dd>{azienda.ragioneSociale}</dd>
+
+  <dt>Sede legale</dt>
+  <dd>{soc.sedeLegale ?? <NotaRevisione inline>da visura, da non dedurre dallo showroom</NotaRevisione>}</dd>
+
+  <dt>Partita IVA e codice fiscale</dt>
+  <dd>{azienda.partitaIva === azienda.codiceFiscale ? azienda.partitaIva : `${azienda.partitaIva} – C.F. ${azienda.codiceFiscale}`}</dd>
+
+  <dt>Registro delle Imprese</dt>
+  <dd>
+    {soc.registroImpreseUfficio && soc.numeroIscrizione ? (
+      `Iscritta al Registro delle Imprese di ${soc.registroImpreseUfficio}, n. ${soc.numeroIscrizione}`
+    ) : (
+      <NotaRevisione inline>ufficio e numero di iscrizione da visura</NotaRevisione>
+    )}
+  </dd>
+
+  <dt>Numero REA</dt>
+  <dd>{soc.rea ?? <NotaRevisione inline>da verificare in visura</NotaRevisione>}</dd>
+
+  <dt>Capitale sociale</dt>
+  <dd>
+    {soc.capitaleVersatoDaBilancio ? (
+      `${soc.capitaleVersatoDaBilancio}, effettivamente versato secondo l’ultimo bilancio`
+    ) : (
+      <NotaRevisione inline>capitale effettivamente versato dall’ultimo bilancio approvato</NotaRevisione>
+    )}
+  </dd>
+
+  {soc.socioUnico === null && (
+    <>
+      <dt>Socio unico</dt>
+      <dd><NotaRevisione inline>indicare se la società ha un unico socio</NotaRevisione></dd>
+    </>
+  )}
+  {soc.socioUnico === true && (
+    <>
+      <dt>Compagine</dt>
+      <dd>Società a socio unico</dd>
+    </>
+  )}
+
+  {soc.inLiquidazione === null && (
+    <>
+      <dt>Liquidazione</dt>
+      <dd><NotaRevisione inline>confermare che la società non è in liquidazione</NotaRevisione></dd>
+    </>
+  )}
+  {soc.inLiquidazione === true && (
+    <>
+      <dt>Stato</dt>
+      <dd>Società in liquidazione</dd>
+    </>
+  )}
+
+  {soc.direzioneCoordinamento === null && (
+    <>
+      <dt>Direzione e coordinamento</dt>
+      <dd><NotaRevisione inline>indicare l’eventuale società che esercita direzione e coordinamento</NotaRevisione></dd>
+    </>
+  )}
+  {typeof soc.direzioneCoordinamento === 'string' && soc.direzioneCoordinamento && (
+    <>
+      <dt>Direzione e coordinamento</dt>
+      <dd>Soggetta a direzione e coordinamento di {soc.direzioneCoordinamento}</dd>
+    </>
+  )}
+
+  <dt>PEC</dt>
+  <dd>{soc.pec ? <a href={`mailto:${soc.pec}`}>{soc.pec}</a> : <NotaRevisione inline>da verificare in visura</NotaRevisione>}</dd>
+</dl>
+
+<h2>Showroom e contatti</h2>
+<p>
+  Showroom: {s.via}, {s.cap} {s.citta} ({s.provincia}). Telefono <a href={s.tel}>{s.telefono}</a>, email{' '}
+  <a href={mailto}>{s.email}</a>. L’indirizzo dello showroom indica il luogo di visita.
+</p>
+
+<h2>Natura del sito</h2>
+<p>
+  Questo sito presenta JRWM Fashion e lo showroom di Prato a boutique e rivenditori di abbigliamento donna. Ha scopo
+  informativo: non consente acquisti online e non contiene listini, condizioni di vendita od offerte.
+  {conIA && ' Le immagini indicate come generate con IA sono illustrative e non rappresentano prodotti reali.'}
+</p>
+
+<h2>Contenuti e marchio</h2>
+{titolarita ? (
+  <p>{titolarita}</p>
+) : (
+  <NotaRevisione>
+    Confermare chi detiene i diritti su testi, marchio e fotografie pubblicate, ad esempio: “Testi, marchio e
+    fotografie appartengono a JRWM S.r.l. o sono utilizzati con l’autorizzazione dei titolari”.
+  </NotaRevisione>
+)}
+<p>La riproduzione dei contenuti del sito richiede l’autorizzazione dei rispettivi titolari, salvo i casi previsti dalla legge.</p>
+
+<h2>Collegamenti a siti di terzi</h2>
+<p>
+  Il sito contiene collegamenti a Google Maps per le indicazioni stradali e al sito del Garante per la protezione dei
+  dati personali. JRWM S.r.l. non controlla i contenuti di siti di terzi e non risponde del loro funzionamento né delle
+  loro informative.
+</p>
+
+<h2>Privacy e cookie</h2>
+<p>
+  Il trattamento dei dati personali è descritto nell’<a href="/privacy/">informativa privacy</a>; i cookie nella{' '}
+  <a href="/cookie/">pagina dedicata</a>.
+</p>
