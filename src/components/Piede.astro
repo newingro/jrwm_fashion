@@ -1,0 +1,77 @@
+---
+import NotaRevisione from './NotaRevisione.astro';
+import { marchio } from '../config/marchio';
+import { azienda, mailto, ambiente } from '../lib/sito';
+import { it as t } from '../testi/it';
+
+const s = azienda.showroom;
+const soc = azienda.societa;
+const f = t.footer;
+
+// Dati societari (art. 2250 c.c.): si mostrano solo quelli forniti.
+// null = non ancora fornito (nota in anteprima); false = confermato che non si applica.
+const righe: string[] = [];
+if (soc.sedeLegale) righe.push(`${f.sede}: ${soc.sedeLegale}`);
+if (soc.registroImpreseUfficio && soc.numeroIscrizione) righe.push(`${f.registro} ${soc.registroImpreseUfficio}, ${f.numero} ${soc.numeroIscrizione}`);
+if (soc.rea) righe.push(`${f.rea} ${soc.rea}`);
+if (soc.capitaleVersatoDaBilancio) righe.push(`${f.capitale} ${soc.capitaleVersatoDaBilancio}`);
+if (soc.socioUnico === true) righe.push(f.socioUnico);
+if (soc.inLiquidazione === true) righe.push(f.inLiquidazione);
+if (typeof soc.direzioneCoordinamento === 'string' && soc.direzioneCoordinamento) righe.push(`${f.direzione} ${soc.direzioneCoordinamento}`);
+
+const mancanti = [
+  soc.sedeLegale === null && 'sede legale',
+  (soc.registroImpreseUfficio === null || soc.numeroIscrizione === null) && 'ufficio e numero del Registro delle Imprese',
+  soc.rea === null && 'REA',
+  soc.capitaleVersatoDaBilancio === null && 'capitale versato da ultimo bilancio',
+  soc.socioUnico === null && 'socio unico',
+  soc.inLiquidazione === null && 'eventuale liquidazione',
+  soc.direzioneCoordinamento === null && 'direzione e coordinamento',
+  soc.pec === null && 'PEC',
+].filter(Boolean) as string[];
+
+const anno = new Date().getFullYear();
+const altezzaLogo = 40;
+const larghezzaLogo = Math.round((marchio.larghezza / marchio.altezza) * altezzaLogo);
+---
+<footer class="piede">
+  <div class="contenitore piede__griglia">
+    <a class="piede__logo" href="/">
+      <img src={marchio.logoChiaro} alt={t.nav.home} width={larghezzaLogo} height={altezzaLogo} />
+    </a>
+
+    <div class="piede__blocco">
+      <h2 class="piede__titolo">{f.societa}</h2>
+      <p>{azienda.ragioneSociale}</p>
+      <p>{f.partitaIva} {azienda.partitaIva}</p>
+      {azienda.codiceFiscale !== azienda.partitaIva && <p>C.F. {azienda.codiceFiscale}</p>}
+      {righe.map((r) => <p>{r}</p>)}
+      {soc.pec && <p>{f.pec} <a class="piede__link" href={`mailto:${soc.pec}`}>{soc.pec}</a></p>}
+      {ambiente.noteRevisione && mancanti.length > 0 && (
+        <NotaRevisione chiaro>Da visura aggiornata: {mancanti.join(', ')}.</NotaRevisione>
+      )}
+    </div>
+
+    <div class="piede__blocco">
+      <h2 class="piede__titolo">{f.showroom}</h2>
+      <address>
+        <span>{s.via}</span>
+        <span>{s.cap} {s.citta} ({s.provincia})</span>
+        <a class="piede__link" href={s.tel}>{s.telefono}</a>
+        <a class="piede__link" href={mailto}>{s.email}</a>
+      </address>
+    </div>
+
+    <nav class="piede__blocco" aria-labelledby="piede-informazioni">
+      <h2 class="piede__titolo" id="piede-informazioni">{f.informazioni}</h2>
+      <ul class="piede__legale">
+        <li><a class="piede__link" href="/privacy/">{f.privacy}</a></li>
+        <li><a class="piede__link" href="/cookie/">{f.cookie}</a></li>
+        <li><a class="piede__link" href="/note-legali/">{f.noteLegali}</a></li>
+      </ul>
+    </nav>
+  </div>
+  <div class="contenitore piede__fondo">
+    <p>© {anno} {azienda.ragioneSociale}</p>
+  </div>
+</footer>

@@ -1,0 +1,41 @@
+{
+  "name": "jrwm-fashion",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Sito vetrina JRWM Fashion, pronto moda donna a Prato",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "build:demo": "node scripts/build.mjs anteprima",
+    "anteprima": "astro preview",
+    "build:simulazione": "node scripts/build.mjs simulazione",
+    "verifica:rilascio": "node scripts/verifica-rilascio.mjs",
+    "build:rilascio": "node scripts/build.mjs rilascio",
+    "conferme": "node scripts/verifica-rilascio.mjs --scrivi docs/CONFERME_NECESSARIE.md --sempre-ok",
+    "verifica:media": "node scripts/verifica-media.mjs",
+    "verifica:output": "node scripts/verifica-output.mjs",
+    "verifica:ambiente": "node scripts/verifica-ambiente.mjs",
+    "foto:converti": "node scripts/converti-foto.mjs",
+    "check": "astro check",
+    "test": "node test/collaudo.mjs",
+    "test:layout": "node test/layout-lookbook.mjs",
+    "test:sostituzione": "node test/sostituzione.mjs",
+    "test:negativi": "node test/controlli-negativi.mjs",
+    "test:tutto": "npm run build:demo && npm test && npm run test:layout && npm run test:sostituzione && npm run test:negativi",
+    "video:demo": "node scripts/video-demo.mjs"
+  },
+  "dependencies": {
+    "astro": "7.5.2"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@types/node": "22.20.8",
+    "playwright": "1.63.0",
+    "sharp": "0.35.6",
+    "typescript": "6.0.3"
+  }
+}

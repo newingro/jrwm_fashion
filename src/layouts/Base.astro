@@ -1,0 +1,101 @@
+---
+import '../../brand/palette.css';
+import '../styles/sito.css';
+import bodoni from '../../brand/BodoniModa_400Regular.woff2?url';
+import bodoniCorsivo from '../../brand/BodoniModa_400Regular_Italic.woff2?url';
+import dmSans from '../../brand/DMSans_400Regular.woff2?url';
+import Intestazione from '../components/Intestazione.astro';
+import Piede from '../components/Piede.astro';
+import { marchio } from '../config/marchio';
+import { ambiente, azienda, immagineSocial, immagini } from '../lib/sito';
+import { it as t } from '../testi/it';
+
+// Nella nota dell'anteprima si parla di immagini IA solo se ne compare almeno una.
+const conIA = [immagini.copertina, ...immagini.lookbook, immagini.showroom, immagini.facciata].some((f) => f?.ia);
+
+interface Props {
+  titolo: string;
+  descrizione: string;
+  /** Percorso canonico, es. "/" o "/privacy/". Omesso per la 404. */
+  percorso?: string;
+  home?: boolean;
+  /** Dati strutturati JSON-LD già pronti (solo home). */
+  datiStrutturati?: Record<string, unknown>;
+}
+const { titolo, descrizione, percorso, home = false, datiStrutturati } = Astro.props;
+
+const canonico = ambiente.sito && percorso ? `${ambiente.sito}${percorso}` : null;
+const ogImmagine = ambiente.sito && immagineSocial ? `${ambiente.sito}${immagineSocial.src}` : null;
+const anteprima = ambiente.modalita !== 'rilascio';
+---
+<!doctype html>
+<html lang={t.lingua}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{titolo}</title>
+    <meta name="description" content={descrizione} />
+    {!ambiente.indicizzabile && <meta name="robots" content="noindex, nofollow" />}
+    {canonico && <link rel="canonical" href={canonico} />}
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="theme-color" content="#fbf8f3" />
+    <link rel="icon" href={marchio.favicon} type={marchio.faviconTipo} />
+    <link rel="preload" href={bodoni} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={bodoniCorsivo} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={dmSans} as="font" type="font/woff2" crossorigin />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content={t.locale} />
+    <meta property="og:site_name" content={azienda.brand} />
+    <meta property="og:title" content={titolo} />
+    <meta property="og:description" content={descrizione} />
+    {canonico && <meta property="og:url" content={canonico} />}
+    {ogImmagine && immagineSocial && (
+      <>
+        <meta property="og:image" content={ogImmagine} />
+        <meta property="og:image:width" content={String(immagineSocial.larghezza)} />
+        <meta property="og:image:height" content={String(immagineSocial.altezza)} />
+        <meta property="og:image:alt" content={immagineSocial.alt} />
+      </>
+    )}
+    <meta name="twitter:card" content={ogImmagine ? 'summary_large_image' : 'summary'} />
+
+    {datiStrutturati && <script type="application/ld+json" set:html={JSON.stringify(datiStrutturati)} />}
+    <script is:inline>document.documentElement.classList.add('js');</script>
+  </head>
+  <body>
+    <a class="salta" href="#contenuto">{t.saltaContenuto}</a>
+
+    {anteprima && (
+      <div class="avviso-anteprima" role="note">
+        <a class="contenitore avviso-anteprima__link" href="#nota-anteprima">
+          <span class="avviso-anteprima__etichetta">{t.anteprima.etichetta}</span>
+          <span class="avviso-anteprima__testo">{ambiente.modalita === 'simulazione' ? t.anteprima.simulazione : t.anteprima.breve}</span>
+          <span class="avviso-anteprima__azione sottolineato">{t.anteprima.dettagli}</span>
+        </a>
+      </div>
+    )}
+
+    <Intestazione base={home ? '' : '/'} />
+
+    <main id="contenuto" tabindex="-1">
+      <slot />
+    </main>
+
+    {anteprima && (
+      <aside class="nota-anteprima" id="nota-anteprima" aria-labelledby="nota-anteprima-titolo">
+        <div class="contenitore nota-anteprima__interno">
+          <h2 id="nota-anteprima-titolo" class="nota-anteprima__titolo">{t.anteprima.titolo}</h2>
+          <div class="nota-anteprima__testo">
+            <p>{t.anteprima.testo[0]}</p>
+            {conIA && <p>{t.anteprima.testo[1]}</p>}
+            {ambiente.modalita === 'simulazione' && <p>{t.anteprima.simulazioneTesto}</p>}
+            <p>{t.anteprima.testo[2]}</p>
+          </div>
+        </div>
+      </aside>
+    )}
+
+    <Piede />
+  </body>
+</html>

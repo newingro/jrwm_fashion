@@ -1,0 +1,67 @@
+---
+import Occhiello from './Occhiello.astro';
+import Titolo from './Titolo.astro';
+import Freccia from './Freccia.astro';
+import LinkEsterno from './LinkEsterno.astro';
+import { azienda, immagini, mailto } from '../lib/sito';
+import { it as t } from '../testi/it';
+
+const s = azienda.showroom;
+const foto = immagini.facciata;
+const c = t.contatti;
+---
+<section id="contatti" class:list={['contatti', 'sezione', { 'contatti--con-foto': foto }]} aria-labelledby="contatti-titolo">
+  <div class="contenitore contatti__griglia">
+    <div class="contatti__testo">
+      <Occhiello>{c.occhiello}</Occhiello>
+      <Titolo id="contatti-titolo" class="titolo-sezione" riga={c.titolo.riga} corsivo={c.titolo.corsivo} />
+
+      <address class="contatti__dati">
+        <p class="contatti__indirizzo">
+          {s.via}<span class="contatti__punto" aria-hidden="true"> · </span><span class="contatti__citta">{s.cap} {s.citta} ({s.provincia})</span>
+        </p>
+        <p class="contatti__recapiti">
+          <a class="contatti__link" href={s.tel}>{s.telefono}</a>
+          <span class="contatti__barra" aria-hidden="true">/</span>
+          <a class="contatti__link" href={mailto}>{s.email}</a>
+        </p>
+      </address>
+
+      {s.orari && s.orari.length > 0 ? (
+        <div class="contatti__orari">
+          <p class="contatti__etichetta">{c.orari}</p>
+          <ul>{s.orari.map((r) => <li>{r}</li>)}</ul>
+        </div>
+      ) : (
+        <p class="contatti__orari">{c.orariAssenti}</p>
+      )}
+      {s.modalitaVisita && <p class="contatti__visita">{s.modalitaVisita}</p>}
+
+      <div class="contatti__azioni">
+        <LinkEsterno class="pulsante pulsante--vino link-freccia" href={s.indicazioni}>
+          <span>{c.indicazioni}</span><Freccia />
+        </LinkEsterno>
+        <LinkEsterno class="link-sottolineato" href={s.maps}>
+          <span class="sottolineato">{c.scheda}</span>
+        </LinkEsterno>
+      </div>
+    </div>
+
+    {foto && (
+      <figure class="contatti__foto">
+        <img
+          src={foto.src}
+          srcset={foto.srcset}
+          sizes="(min-width: 100rem) 58rem, (min-width: 48rem) 54vw, calc(100vw - 2.5rem)"
+          width={foto.larghezza}
+          height={foto.altezza}
+          alt={foto.alt}
+          loading="lazy"
+          decoding="async"
+          style={`--pos-desktop: ${foto.posizioneDesktop}; --pos-mobile: ${foto.posizioneMobile};`}
+        />
+        {foto.ia && <figcaption class="didascalia-ia">{t.didascalieIA.contatti}</figcaption>}
+      </figure>
+    )}
+  </div>
+</section>

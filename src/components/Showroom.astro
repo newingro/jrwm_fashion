@@ -1,0 +1,35 @@
+---
+import Occhiello from './Occhiello.astro';
+import Titolo from './Titolo.astro';
+import { azienda, immagini } from '../lib/sito';
+import { it as t } from '../testi/it';
+
+const foto = immagini.showroom;
+const s = t.showroom;
+---
+<section id="showroom" class:list={['showroom', foto ? 'showroom--con-foto' : 'showroom--solo-testo']} aria-labelledby="showroom-titolo">
+  {foto && (
+    <div class="showroom__foto" style={`--pos-desktop: ${foto.posizioneDesktop}; --pos-mobile: ${foto.posizioneMobile};`}>
+      <img
+        src={foto.src}
+        srcset={foto.srcset}
+        sizes="(min-width: 48rem) 56vw, 100vw"
+        width={foto.larghezza}
+        height={foto.altezza}
+        alt={foto.alt}
+        loading="lazy"
+        decoding="async"
+        aria-describedby={foto.ia ? 'showroom-didascalia' : undefined}
+      />
+    </div>
+  )}
+  <div class="showroom__testo">
+    <Occhiello>{s.occhiello}</Occhiello>
+    <Titolo id="showroom-titolo" class="titolo-sezione" riga={s.titolo.riga} corsivo={s.titolo.corsivo} aCapo />
+    <p class="showroom__paragrafo">{s.testo}</p>
+    <a class="link-sottolineato" href={azienda.showroom.tel}>
+      <span class="sottolineato">{s.chiama}</span><span class="sr-only">: {azienda.showroom.telefono}</span>
+    </a>
+    {foto?.ia && <p class="didascalia-ia" id="showroom-didascalia">{t.didascalieIA.showroom}</p>}
+  </div>
+</section>

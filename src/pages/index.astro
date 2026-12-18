@@ -1,0 +1,42 @@
+---
+import Base from '../layouts/Base.astro';
+import Apertura from '../components/Apertura.astro';
+import Lookbook from '../components/Lookbook.astro';
+import Showroom from '../components/Showroom.astro';
+import Contatti from '../components/Contatti.astro';
+import { ambiente, azienda, immagineSocial, sezioniPresenti } from '../lib/sito';
+import { it as t } from '../testi/it';
+
+const s = azienda.showroom;
+
+// Dati strutturati: solo informazioni visibili nella pagina.
+// Niente orari (non confermati), prezzi, valutazioni, prodotti od offerte.
+const datiStrutturati: Record<string, unknown> = {
+  '@context': 'https://schema.org',
+  '@type': 'LocalBusiness',
+  name: azienda.brand,
+  legalName: azienda.ragioneSociale,
+  description: t.apertura.testo,
+  vatID: azienda.partitaIva,
+  taxID: azienda.codiceFiscale,
+  telephone: `+39 ${s.telefono}`,
+  email: s.email,
+  hasMap: s.maps,
+  address: {
+    '@type': 'PostalAddress',
+    streetAddress: s.via,
+    postalCode: s.cap,
+    addressLocality: s.citta,
+    addressRegion: s.provincia,
+    addressCountry: s.paese,
+  },
+};
+if (ambiente.sito) datiStrutturati.url = `${ambiente.sito}/`;
+if (ambiente.sito && immagineSocial) datiStrutturati.image = `${ambiente.sito}${immagineSocial.src}`;
+---
+<Base titolo={t.seo.home.titolo} descrizione={t.seo.home.descrizione} percorso="/" home datiStrutturati={datiStrutturati}>
+  <Apertura />
+  {sezioniPresenti.lookbook && <Lookbook />}
+  <Showroom />
+  <Contatti />
+</Base>

@@ -1,0 +1,13 @@
+@font-face { font-family: "Bodoni Moda"; src: url("./BodoniModa_400Regular.woff2") format("woff2"); font-display: swap; font-weight: 400; }
+@font-face { font-family: "Bodoni Moda"; src: url("./BodoniModa_400Regular_Italic.woff2") format("woff2"); font-display: swap; font-weight: 400; font-style: italic; }
+@font-face { font-family: "DM Sans"; src: url("./DMSans_400Regular.woff2") format("woff2"); font-display: swap; font-weight: 400; }
+:root {
+  --carta: #fbf8f3;
+  --inchiostro: #221f1c;
+  --vino: #531827;
+  --pietra: #eee8df;
+  --testo-secondario: #5e534c;
+  --titolo: "Bodoni Moda", Georgia, serif;
+  --testo: "DM Sans", Arial, sans-serif;
+  --margine: clamp(20px,5vw,110px);
+}

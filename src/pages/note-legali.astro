@@ -1,0 +1,9 @@
+---
+import Pagina from '../layouts/Pagina.astro';
+import NoteLegali from '../contenuti/it/NoteLegali.astro';
+import { legale } from '../lib/sito';
+import { it as t } from '../testi/it';
+---
+<Pagina titolo="Note legali" titoloPagina={t.seo.noteLegali.titolo} descrizione={t.seo.noteLegali.descrizione} percorso="/note-legali/" aggiornamento={legale.aggiornamento.noteLegali}>
+  <NoteLegali />
+</Pagina>

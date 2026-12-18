@@ -1,0 +1,77 @@
+---
+import Freccia from './Freccia.astro';
+import LinkEsterno from './LinkEsterno.astro';
+import { marchio } from '../config/marchio';
+import { azienda, sezioniPresenti } from '../lib/sito';
+import { it as t } from '../testi/it';
+
+interface Props {
+  /** '' in home (ancore locali), '/' nelle pagine interne (/#lookbook). */
+  base: '' | '/';
+}
+const { base } = Astro.props;
+
+const voci = [
+  sezioniPresenti.lookbook && { href: `${base}#lookbook`, testo: t.nav.lookbook },
+  { href: `${base}#showroom`, testo: t.nav.showroom },
+  { href: `${base}#contatti`, testo: t.nav.contatti },
+].filter(Boolean) as { href: string; testo: string }[];
+
+const altezzaLogo = 46;
+const larghezzaLogo = Math.round((marchio.larghezza / marchio.altezza) * altezzaLogo);
+---
+<header class="testata">
+  <div class="testata__interno contenitore">
+    <a class="testata__logo" href="/">
+      <img src={marchio.logoScuro} alt={t.nav.home} width={larghezzaLogo} height={altezzaLogo} />
+    </a>
+
+    <nav class="testata__nav" aria-label={t.nav.etichetta}>
+      <ul>
+        {voci.map((v) => <li><a class="link-nav" href={v.href}>{v.testo}</a></li>)}
+      </ul>
+    </nav>
+
+    <LinkEsterno class="testata__arrivo link-freccia" href={azienda.showroom.indicazioni}>
+      <span class="sottolineato">{t.nav.comeArrivare}</span><Freccia />
+    </LinkEsterno>
+
+    <details class="menu" data-menu>
+      <summary class="menu__pulsante">
+        <span class="sr-only">{t.nav.menu}</span>
+        <span class="menu__icona" aria-hidden="true"></span>
+      </summary>
+      <nav class="menu__pannello" aria-label={t.nav.etichetta}>
+        <ul>
+          {voci.map((v) => <li><a href={v.href} data-voce-menu>{v.testo}</a></li>)}
+        </ul>
+      </nav>
+    </details>
+  </div>
+</header>
+
+<script>
+  // Menu compatto: funziona anche senza script (details/summary).
+  // Lo script aggiunge chiusura con Esc, dopo la scelta e al clic esterno.
+  const menu = document.querySelector<HTMLDetailsElement>('[data-menu]');
+  if (menu) {
+    const pulsante = menu.querySelector('summary')!;
+    const chiudi = (rimettiFocus: boolean) => {
+      if (!menu.open) return;
+      menu.open = false;
+      if (rimettiFocus) pulsante.focus();
+    };
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && menu.open) {
+        e.preventDefault();
+        chiudi(true);
+      }
+    });
+    menu.querySelectorAll('[data-voce-menu]').forEach((a) => a.addEventListener('click', () => chiudi(false)));
+    document.addEventListener('click', (e) => {
+      if (menu.open && !menu.contains(e.target as Node)) chiudi(false);
+    });
+    // Se la finestra si allarga oltre il menu compatto, lo chiudo.
+    matchMedia('(min-width: 48rem)').addEventListener('change', (e) => e.matches && chiudi(false));
+  }
+</script>

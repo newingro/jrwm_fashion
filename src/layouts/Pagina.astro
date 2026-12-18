@@ -1,0 +1,31 @@
+---
+// Pagine informative autonome: stessa intestazione e footer della home,
+// testo a larghezza limitata, data effettiva di aggiornamento e ritorno alla home.
+import Base from './Base.astro';
+import Freccia from '../components/Freccia.astro';
+import { dataEstesa } from '../lib/sito';
+import { it as t } from '../testi/it';
+
+interface Props {
+  titolo: string;
+  titoloPagina: string;
+  descrizione: string;
+  percorso: string;
+  aggiornamento: string;
+}
+const { titolo, titoloPagina, descrizione, percorso, aggiornamento } = Astro.props;
+---
+<Base titolo={titoloPagina} descrizione={descrizione} percorso={percorso}>
+  <article class="pagina contenitore" aria-labelledby="pagina-titolo">
+    <header class="pagina__testa">
+      <h1 id="pagina-titolo" class="pagina__titolo">{titolo}</h1>
+      <p class="pagina__data">{t.legale.aggiornamento}: <time datetime={aggiornamento}>{dataEstesa(aggiornamento)}</time></p>
+    </header>
+    <div class="testo-lungo">
+      <slot />
+    </div>
+    <p class="pagina__ritorno">
+      <a class="link-sottolineato link-freccia pagina__torna" href="/"><Freccia direzione="sinistra" /><span class="sottolineato">{t.legale.torna}</span></a>
+    </p>
+  </article>
+</Base>

@@ -1,0 +1,128 @@
+[
+  {
+    "id": "copertina",
+    "section": "hero",
+    "order": 10,
+    "title": "Pronto moda donna",
+    "alt": "Modella con giacca bordeaux e pantaloni grigi su fondo color sabbia.",
+    "src": "media/copertina.webp",
+    "small": "media/copertina-720.webp",
+    "width": 1536,
+    "height": 1024,
+    "position": {
+      "desktop": "72% 2%",
+      "mobile": "82% 0%"
+    },
+    "origin": "ai",
+    "preview": true,
+    "approvedForLive": false
+  },
+  {
+    "id": "completo",
+    "section": "lookbook",
+    "order": 20,
+    "title": "Il completo",
+    "alt": "Completo gessato con blazer ampio e pantaloni a gamba larga.",
+    "src": "media/completo.webp",
+    "small": "media/completo-720.webp",
+    "width": 1122,
+    "height": 1402,
+    "position": {
+      "desktop": "50% 50%",
+      "mobile": "50% 50%"
+    },
+    "origin": "ai",
+    "preview": true,
+    "approvedForLive": false
+  },
+  {
+    "id": "maglia",
+    "section": "lookbook",
+    "order": 30,
+    "title": "La maglia",
+    "alt": "Maglia color avena a coste abbinata a una gonna bordeaux.",
+    "src": "media/maglia.webp",
+    "small": "media/maglia-720.webp",
+    "width": 1122,
+    "height": 1402,
+    "position": {
+      "desktop": "50% 50%",
+      "mobile": "50% 50%"
+    },
+    "origin": "ai",
+    "preview": true,
+    "approvedForLive": false
+  },
+  {
+    "id": "abito",
+    "section": "lookbook",
+    "order": 40,
+    "title": "L’abito",
+    "alt": "Abito bordeaux dal tessuto lucido e dalla linea fluida.",
+    "src": "media/abito.webp",
+    "small": "media/abito-720.webp",
+    "width": 1122,
+    "height": 1402,
+    "position": {
+      "desktop": "50% 50%",
+      "mobile": "50% 50%"
+    },
+    "origin": "ai",
+    "preview": true,
+    "approvedForLive": false
+  },
+  {
+    "id": "showroom",
+    "section": "showroom",
+    "order": 50,
+    "title": "Da vedere da vicino",
+    "alt": "Interno illustrativo di uno showroom con capi disposti per colore.",
+    "src": "media/showroom.webp",
+    "small": "media/showroom-720.webp",
+    "width": 1536,
+    "height": 1024,
+    "position": {
+      "desktop": "50% 50%",
+      "mobile": "50% 50%"
+    },
+    "origin": "ai",
+    "preview": true,
+    "approvedForLive": false
+  },
+  {
+    "id": "facciata",
+    "section": "contatti",
+    "order": 60,
+    "title": "Vieni a Prato",
+    "alt": "Ricostruzione dell’ingresso con vetrate e insegna JRWM Fashion.",
+    "src": "media/facciata.webp",
+    "small": "media/facciata-720.webp",
+    "width": 1536,
+    "height": 1024,
+    "position": {
+      "desktop": "50% 50%",
+      "mobile": "50% 50%"
+    },
+    "origin": "ai",
+    "preview": true,
+    "approvedForLive": false
+  },
+  {
+    "id": "tessuti",
+    "section": "riserva",
+    "order": 70,
+    "title": "I dettagli",
+    "alt": "Risvolto gessato, polsino avorio e pieghe di tessuto bordeaux.",
+    "src": "media/tessuti.webp",
+    "small": "media/tessuti-720.webp",
+    "width": 1122,
+    "height": 1402,
+    "position": {
+      "desktop": "50% 50%",
+      "mobile": "50% 50%"
+    },
+    "origin": "ai",
+    "preview": false,
+    "approvedForLive": false
+  }
+]
