@@ -1,6 +1,6 @@
 # Conferme necessarie per il rilascio
 
-Documento interno, non pubblicato. Generato il 2026-12-18 con `npm run conferme`.
+Documento interno, non pubblicato. Generato il 2026-12-20 con `npm run conferme`.
 
 ## Bloccanti (39)
 
@@ -86,9 +86,9 @@ Documento interno, non pubblicato. Generato il 2026-12-18 con `npm run conferme`
 ### Foto
 
 - [ ] Nessuna copertina approvata per l’apertura.  
-  Serve uno scatto orizzontale autorizzato (o un’immagine IA autorizzata come ispirazione, che resterà etichettata).
+  Serve uno scatto autorizzato in formato quadrato, con viso, mano e risvolto leggibili a 390 e a 1440 px (o un’immagine IA autorizzata come ispirazione, che resterà etichettata). Senza copertina l’apertura esce solo testo.
 - [ ] Nessuno scatto approvato per il lookbook.  
-  Servono da 3 a 6 capi reali in verticale 4:5, oppure immagini IA autorizzate come ispirazione.
+  Servono capi reali in verticale 4:5 (la griglia accetta qualsiasi numero), oppure immagini IA autorizzate come ispirazione. Senza foto approvate la sezione e la sua voce di menu vengono omesse.
 
 ### Migrazione
 
@@ -100,7 +100,7 @@ Documento interno, non pubblicato. Generato il 2026-12-18 con `npm run conferme`
 
 ## Da valutare (8)
 
-- Recapiti: Orari non forniti: il sito mostra “Per conoscere gli orari, chiamaci prima di partire.” Se JRWM fornisce gli orari, inseriscili in showroom.orari come elenco di righe.
+- Recapiti: Orari non forniti: il sito mostra “Per gli orari di oggi, chiamaci prima di partire.” Se JRWM fornisce gli orari, inseriscili in showroom.orari come elenco di righe.
 - Recapiti: Modalità di visita non confermata: il sito non indica appuntamenti o requisiti di accesso.
 - Foto: copertina (hero): non approvata per la pubblicazione, esclusa dall’output pubblico.
 - Foto: completo (lookbook): non approvata per la pubblicazione, esclusa dall’output pubblico.

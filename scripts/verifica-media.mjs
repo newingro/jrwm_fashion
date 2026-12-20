@@ -14,6 +14,7 @@ import {
   ammessaInRilascio,
 } from '../src/lib/media-core.mjs';
 import { leggiAmbiente } from '../src/lib/ambiente.mjs';
+import { cromaMedia, SOGLIA_MONOCROMATICA } from '../src/lib/croma.mjs';
 
 const radice = process.cwd();
 const { manifest } = leggiAmbiente();
@@ -38,7 +39,14 @@ for (const nome of readdirSync(path.join(radice, 'media'))) {
   else if (!usati.has(rel)) avvisi.push(`${rel}: file non collegato al manifest (non verrà pubblicato).`);
 }
 
-if (!s.errori.length) {
+if (!errori.length) {
+  // Quanto colore ha l’originale: decide se nell’ingrandimento può comparire «Vedi a colori».
+  const croma = new Map(await Promise.all(voci.map(async (v) => [v.id, await cromaMedia(path.join(radice, v.src))])));
+  for (const v of voci) {
+    if (v.origin === 'foto' && v.section === 'lookbook' && croma.get(v.id) < SOGLIA_MONOCROMATICA) {
+      avvisi.push(`“${v.id}”: foto monocromatica, nell’ingrandimento non comparirà «Vedi a colori».`);
+    }
+  }
   const righe = ordina(voci).map((v) => {
     const kb = (rel) => (rel ? `${Math.round(statSync(path.join(radice, rel)).size / 1024)}` : '–');
     return {
@@ -47,6 +55,7 @@ if (!s.errori.length) {
       sezione: v.section,
       origine: v.origin,
       dimensioni: `${v.width}×${v.height}`,
+      originale: croma.get(v.id) < SOGLIA_MONOCROMATICA ? 'b/n' : 'colori',
       'KB grande/720': `${kb(v.src)}/${kb(v.small)}`,
       anteprima: ammessaInAnteprima(v) ? 'sì' : 'no',
       rilascio: ammessaInRilascio(v) ? 'sì' : v.approvedForLive === null ? 'in attesa' : 'no',

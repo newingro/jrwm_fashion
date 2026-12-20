@@ -4,6 +4,7 @@
 
 import path from 'node:path';
 import { caricaManifest, selezionaVoci, impronta, leggiWebp } from './media-core.mjs';
+import { aColori } from './croma.mjs';
 import aziendaJson from '../../dati/azienda.json';
 import legaleJson from '../../dati/legale.json';
 
@@ -51,6 +52,8 @@ const { approvazioni: _approvazioni, sitoEsistente: _vecchio, ...pubblici } = az
 export const azienda = pubblici as unknown as Azienda;
 
 export const indirizzoBreve = `${azienda.showroom.via} · ${azienda.showroom.cap} ${azienda.showroom.citta} (${azienda.showroom.provincia})`;
+/** Indirizzo completo, copiato da “Copia indirizzo”. */
+export const indirizzoCompleto = `${azienda.showroom.via}, ${azienda.showroom.cap} ${azienda.showroom.citta} (${azienda.showroom.provincia})`;
 export const mailto = `mailto:${azienda.showroom.email}`;
 
 export const legale = legaleJson;
@@ -62,6 +65,8 @@ export interface Immagine {
   id: string;
   sezione: Sezione;
   titolo: string;
+  /** Testo mostrato solo nell'ingrandimento del lookbook. */
+  descrizione: string | null;
   alt: string;
   src: string;
   srcset: string;
@@ -70,6 +75,8 @@ export interface Immagine {
   posizioneDesktop: string;
   posizioneMobile: string;
   ia: boolean;
+  /** Foto autentica approvata: nell'ingrandimento si può vedere a colori. */
+  colore: boolean;
 }
 
 interface VoceManifest {
@@ -77,6 +84,7 @@ interface VoceManifest {
   section: string;
   order: number;
   title: string;
+  description?: string | null;
   alt: string;
   src: string;
   small: string | null;
@@ -93,7 +101,7 @@ function url(rel: string) {
   return `/${rel}?v=${impronta(path.resolve(radice, rel))}`;
 }
 
-function preparaImmagine(v: VoceManifest): Immagine {
+function preparaImmagine(v: VoceManifest, conColori: Set<string>): Immagine {
   const grande = url(v.src);
   let srcset = `${grande} ${v.width}w`;
   if (v.small) {
@@ -104,6 +112,7 @@ function preparaImmagine(v: VoceManifest): Immagine {
     id: v.id,
     sezione: v.section as Sezione,
     titolo: v.title,
+    descrizione: v.description ?? null,
     alt: v.alt,
     src: grande,
     srcset,
@@ -112,11 +121,23 @@ function preparaImmagine(v: VoceManifest): Immagine {
     posizioneDesktop: v.position.desktop,
     posizioneMobile: v.position.mobile,
     ia: v.origin === 'ai',
+    // «Vedi a colori» solo per foto autentiche, approvate e con un originale davvero a colori.
+    colore: conColori.has(v.id),
   };
 }
 
 const voci = caricaManifest(radice, ambiente.manifest) as VoceManifest[];
-const selezionate: Immagine[] = (selezionaVoci(voci, ambiente.selezioneImmagini) as VoceManifest[]).map(preparaImmagine);
+const scelte = selezionaVoci(voci, ambiente.selezioneImmagini) as VoceManifest[];
+const conColori = new Set(
+  (
+    await Promise.all(
+      scelte
+        .filter((v) => v.origin === 'foto' && v.approvedForLive === true)
+        .map(async (v) => ((await aColori(path.resolve(radice, v.src))) ? v.id : null)),
+    )
+  ).filter((id): id is string => id !== null),
+);
+const selezionate: Immagine[] = scelte.map((v) => preparaImmagine(v, conColori));
 
 export const immagini = {
   copertina: selezionate.find((i) => i.sezione === 'hero') ?? null,
@@ -138,6 +159,12 @@ export const sezioniPresenti = {
   showroom: true,
   contatti: true,
 };
+
+/** Numeri delle sezioni (01, 02, 03): si adattano se il lookbook manca. */
+export const numeriSezioni = (() => {
+  const ordine = (['lookbook', 'showroom', 'contatti'] as const).filter((k) => sezioniPresenti[k]);
+  return Object.fromEntries(ordine.map((k, i) => [k, String(i + 1).padStart(2, '0')])) as Record<'lookbook' | 'showroom' | 'contatti', string>;
+})();
 
 // ---------- Utilità ----------
 

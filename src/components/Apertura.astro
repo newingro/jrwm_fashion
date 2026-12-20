@@ -1,69 +1,57 @@
 ---
+// Apertura: la visita prima di tutto. Testo sempre su fondo bianco, mai sulla foto.
+// Desktop: pannello bianco al 48% e copertina a tutta altezza a destra.
+// Smartphone: foto in alto, poi testo, indirizzo e due pulsanti affiancati;
+// sui telefoni bassi il testo passa prima della foto per non perdere il gesto della mano.
 import Freccia from './Freccia.astro';
+import Icona from './Icona.astro';
 import LinkEsterno from './LinkEsterno.astro';
-import Occhiello from './Occhiello.astro';
-import { azienda, immagini, sezioniPresenti } from '../lib/sito';
+import { azienda, immagini } from '../lib/sito';
 import { it as t } from '../testi/it';
 
 const foto = immagini.copertina;
 const a = t.apertura;
-const stile = foto ? `--pos-desktop: ${foto.posizioneDesktop}; --pos-mobile: ${foto.posizioneMobile};` : undefined;
+const s = azienda.showroom;
 ---
-<section class:list={['apertura', { 'apertura--senza-foto': !foto }]} aria-labelledby="apertura-titolo" style={stile}>
-  {foto && (
-    <img
-      class="apertura__foto"
-      src={foto.src}
-      srcset={foto.srcset}
-      sizes="(max-width: 47.99rem) 56rem, 100vw"
-      width={foto.larghezza}
-      height={foto.altezza}
-      alt={foto.alt}
-      fetchpriority="high"
-      decoding="async"
-      aria-describedby={foto.ia ? 'apertura-didascalia' : undefined}
-    />
-  )}
-  {foto && (
-    <script is:inline>
-      // Le foto appena sotto la piega aspettano la foto di apertura, così non le
-      // tolgono banda su reti lente. Senza script si caricano normalmente.
-      (function () {
-        var img = document.querySelector('.apertura__foto');
-        if (!img || img.complete || location.hash) return;
-        var h = document.documentElement;
-        var via = function () { h.classList.remove('attesa-apertura'); };
-        h.classList.add('attesa-apertura');
-        img.addEventListener('load', via);
-        img.addEventListener('error', via);
-        addEventListener('scroll', via, { once: true, passive: true });
-        addEventListener('hashchange', via);
-        setTimeout(via, 4000);
-      })();
-    </script>
-  )}
-  {foto && <div class="apertura__velo" aria-hidden="true"></div>}
-
-  <div class="apertura__contenuto contenitore">
-    <Occhiello chiaro><span>{a.occhiello[0]}</span><span class="occhiello__separatore" aria-hidden="true">/</span><span class="sr-only">, </span><span>{a.occhiello[1]}</span></Occhiello>
+<section class:list={['apertura', { 'apertura--senza-foto': !foto }]} aria-labelledby="apertura-titolo">
+  <div class="apertura__testo">
+    <p class="occhiello">
+      <span>{a.occhiello[0]}</span><span class="occhiello__separatore" aria-hidden="true">/</span><span class="sr-only">, </span><span>{a.occhiello[1]}</span>
+    </p>
     <h1 id="apertura-titolo" class="apertura__titolo">
-      <span class="titolo__riga">{a.titolo.riga}</span> <em>{a.titolo.corsivo}</em>
+      <span class="titolo__riga">{a.titolo.riga}</span>{' '}
+      <span class="titolo__riga">{a.titolo.prima} <em>{a.titolo.corsivo}</em></span>
     </h1>
-    <p class="apertura__testo">{a.testo}</p>
-    <div class="apertura__azioni">
-      <LinkEsterno class="pulsante pulsante--avorio link-freccia" href={azienda.showroom.indicazioni}>
-        <span>{a.indicazioni}</span><Freccia />
+    <p class="apertura__paragrafo">{a.testo}</p>
+    <p class="apertura__indirizzo">
+      <Icona nome="luogo" />
+      <span class="sr-only">{a.indirizzo}: </span><span>{s.via}</span><span class="apertura__punto" aria-hidden="true">·</span><span>{s.citta}</span>
+    </p>
+    <div class="apertura__azioni" data-azioni-apertura>
+      <LinkEsterno class="pulsante pulsante--nero link-freccia" href={s.indicazioni} data-action="indicazioni" data-position="apertura">
+        <span class="etichetta-lunga">{a.maps}</span><span class="etichetta-breve">{a.mapsBreve}</span><Freccia />
       </LinkEsterno>
-      <a class="link-sottolineato link-sottolineato--chiaro" href={azienda.showroom.tel}>
-        <span class="sottolineato">{a.chiama}</span><span class="sr-only">: {azienda.showroom.telefono}</span>
+      <a class="apertura__chiama" href={s.tel} data-action="chiamata" data-position="apertura">
+        <span class="chiama-lunga">{a.chiama}</span><span class="chiama-breve">{a.chiamaBreve}</span><span class="sr-only">: {s.telefono}</span>
       </a>
     </div>
-    {foto?.ia && <p class="apertura__didascalia" id="apertura-didascalia">{t.didascalieIA.hero}</p>}
+    {foto?.ia && <p class="didascalia apertura__didascalia" id="apertura-didascalia">{t.didascalieIA.hero}</p>}
   </div>
 
-  {sezioniPresenti.lookbook && (
-    <a class="apertura__lookbook link-freccia link-freccia--giu" href="#lookbook">
-      <span>{a.lookbook}</span><Freccia direzione="giu" />
-    </a>
+  {foto && (
+    <div class="apertura__foto" style={`--pos-desktop: ${foto.posizioneDesktop}; --pos-mobile: ${foto.posizioneMobile};`}>
+      <img
+        class="jrwm-photo"
+        src={foto.src}
+        srcset={foto.srcset}
+        sizes="(min-width: 48rem) 52vw, 100vw"
+        width={foto.larghezza}
+        height={foto.altezza}
+        alt={foto.alt}
+        fetchpriority="high"
+        decoding="async"
+        aria-describedby={foto.ia ? 'apertura-didascalia' : undefined}
+      />
+    </div>
   )}
 </section>

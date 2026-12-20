@@ -7,7 +7,8 @@
 //
 // Uso:
 //   npm run foto:converti -- <file originale> <id> [--sezione lookbook] [--titolo "Il cappotto"]
-//                          [--alt "Descrizione…"] [--larghezza 1600] [--qualita 82] [--origine foto]
+//                          [--alt "Descrizione…"] [--descrizione "Testo dell’ingrandimento"]
+//                          [--larghezza 1600] [--qualita 82] [--origine foto]
 // Esempio:
 //   npm run foto:converti -- ../originali/cappotto.jpg cappotto --sezione lookbook --titolo "Il cappotto"
 //
@@ -86,6 +87,8 @@ const voce = {
   order: 0,
   title: opz.titolo || 'TITOLO DA SCRIVERE',
   alt: opz.alt || 'DESCRIZIONE DA SCRIVERE',
+  // Il testo che accompagna la foto nell’ingrandimento del lookbook.
+  ...(verticale ? { description: opz.descrizione || 'TESTO DA SCRIVERE' } : {}),
   src: `media/${id}.webp`,
   small: piccola ? `media/${id}-${LARGHEZZA_PICCOLA}.webp` : null,
   width: info.width,
@@ -95,5 +98,5 @@ const voce = {
   preview: true,
   approvedForLive: null,
 };
-console.log('\nVoce da aggiungere a dati/media.json (imposta order, title e alt):\n');
+console.log('\nVoce da aggiungere a dati/media.json (imposta order, title, alt e, nel lookbook, description):\n');
 console.log(JSON.stringify(voce, null, 2));

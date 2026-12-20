@@ -1,4 +1,6 @@
 ---
+// Testata: a sinistra le ancore, al centro il logo, a destra telefono e indicazioni.
+// Sotto i 1024 px: logo a sinistra, “Indicazioni” e menu a due linee.
 import Freccia from './Freccia.astro';
 import LinkEsterno from './LinkEsterno.astro';
 import { marchio } from '../config/marchio';
@@ -6,10 +8,12 @@ import { azienda, sezioniPresenti } from '../lib/sito';
 import { it as t } from '../testi/it';
 
 interface Props {
-  /** '' in home (ancore locali), '/' nelle pagine interne (/#lookbook). */
-  base: '' | '/';
+  /** true in home (ancore locali), false nelle pagine interne (/#lookbook). */
+  home: boolean;
 }
-const { base } = Astro.props;
+const { home } = Astro.props;
+const base = home ? '' : '/';
+const s = azienda.showroom;
 
 const voci = [
   sezioniPresenti.lookbook && { href: `${base}#lookbook`, testo: t.nav.lookbook },
@@ -17,61 +21,82 @@ const voci = [
   { href: `${base}#contatti`, testo: t.nav.contatti },
 ].filter(Boolean) as { href: string; testo: string }[];
 
-const altezzaLogo = 46;
-const larghezzaLogo = Math.round((marchio.larghezza / marchio.altezza) * altezzaLogo);
+const larghezzaLogo = 134;
+const altezzaLogo = Math.round((marchio.altezza / marchio.larghezza) * larghezzaLogo);
 ---
 <header class="testata">
-  <div class="testata__interno contenitore">
-    <a class="testata__logo" href="/">
-      <img src={marchio.logoScuro} alt={t.nav.home} width={larghezzaLogo} height={altezzaLogo} />
-    </a>
-
+  <div class="testata__interno">
     <nav class="testata__nav" aria-label={t.nav.etichetta}>
       <ul>
         {voci.map((v) => <li><a class="link-nav" href={v.href}>{v.testo}</a></li>)}
       </ul>
     </nav>
 
-    <LinkEsterno class="testata__arrivo link-freccia" href={azienda.showroom.indicazioni}>
-      <span class="sottolineato">{t.nav.comeArrivare}</span><Freccia />
-    </LinkEsterno>
+    <a class="testata__logo" href={home ? '#top' : '/'}>
+      <img src={marchio.logoScuro} alt={home ? t.nav.home : t.nav.homeInterna} width={larghezzaLogo} height={altezzaLogo} />
+    </a>
 
-    <details class="menu" data-menu>
-      <summary class="menu__pulsante">
+    <div class="testata__azioni">
+      <a class="testata__telefono link-nav" href={s.tel} data-action="chiamata" data-position="testata">
+        <span class="sr-only">{t.nav.chiama}: </span>{s.telefono}
+      </a>
+      <LinkEsterno class="testata__indicazioni link-freccia" href={s.indicazioni} data-action="indicazioni" data-position="testata">
+        <span>{t.nav.indicazioni}</span><Freccia />
+      </LinkEsterno>
+      <button class="menu__pulsante" type="button" aria-expanded="false" aria-controls="menu-pannello" data-menu-pulsante hidden>
         <span class="sr-only">{t.nav.menu}</span>
         <span class="menu__icona" aria-hidden="true"></span>
-      </summary>
-      <nav class="menu__pannello" aria-label={t.nav.etichetta}>
-        <ul>
-          {voci.map((v) => <li><a href={v.href} data-voce-menu>{v.testo}</a></li>)}
-        </ul>
-      </nav>
-    </details>
+      </button>
+      <a class="menu__pulsante menu__senza-js" href="#menu-pannello">
+        <span class="sr-only">{t.nav.menu}</span>
+        <span class="menu__icona" aria-hidden="true"></span>
+      </a>
+    </div>
+  </div>
+
+  <div class="menu__pannello" id="menu-pannello" data-menu-pannello>
+    <nav aria-label={t.nav.menu}>
+      <ul>
+        {voci.map((v) => <li><a class="menu__voce" href={v.href} data-voce-menu>{v.testo}</a></li>)}
+        <li>
+          <a class="menu__voce menu__voce--chiama" href={s.tel} data-voce-menu data-action="chiamata" data-position="menu">
+            {t.nav.chiama}<span class="sr-only">: {s.telefono}</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
   </div>
 </header>
 
 <script>
-  // Menu compatto: funziona anche senza script (details/summary).
-  // Lo script aggiunge chiusura con Esc, dopo la scelta e al clic esterno.
-  const menu = document.querySelector<HTMLDetailsElement>('[data-menu]');
-  if (menu) {
-    const pulsante = menu.querySelector('summary')!;
-    const chiudi = (rimettiFocus: boolean) => {
-      if (!menu.open) return;
-      menu.open = false;
-      if (rimettiFocus) pulsante.focus();
+  // Menu compatto: pulsante con aria-expanded, chiusura con Esc (il focus torna
+  // al pulsante), dopo la scelta di una voce, al clic esterno e allargando la finestra.
+  // Senza script il pulsante resta nascosto e al suo posto c'è un link al pannello,
+  // che si apre con :target; scegliendo una voce si chiude da solo.
+  const pulsante = document.querySelector<HTMLButtonElement>('[data-menu-pulsante]');
+  const pannello = document.querySelector<HTMLElement>('[data-menu-pannello]');
+  if (pulsante && pannello) {
+    const radice = document.documentElement;
+    pulsante.hidden = false;
+    const aperto = () => pulsante.getAttribute('aria-expanded') === 'true';
+    const imposta = (apri: boolean, rimettiFocus = false) => {
+      pulsante.setAttribute('aria-expanded', String(apri));
+      pannello.toggleAttribute('data-aperto', apri);
+      radice.classList.toggle('menu-aperto', apri);
+      if (!apri && rimettiFocus) pulsante.focus();
     };
+    pulsante.addEventListener('click', () => imposta(!aperto()));
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && menu.open) {
+      if (e.key === 'Escape' && aperto()) {
         e.preventDefault();
-        chiudi(true);
+        imposta(false, true);
       }
     });
-    menu.querySelectorAll('[data-voce-menu]').forEach((a) => a.addEventListener('click', () => chiudi(false)));
+    pannello.querySelectorAll('[data-voce-menu]').forEach((a) => a.addEventListener('click', () => imposta(false)));
     document.addEventListener('click', (e) => {
-      if (menu.open && !menu.contains(e.target as Node)) chiudi(false);
+      const dove = e.target as Node;
+      if (aperto() && !pannello.contains(dove) && !pulsante.contains(dove)) imposta(false);
     });
-    // Se la finestra si allarga oltre il menu compatto, lo chiudo.
-    matchMedia('(min-width: 48rem)').addEventListener('change', (e) => e.matches && chiudi(false));
+    matchMedia('(min-width: 64rem)').addEventListener('change', (e) => e.matches && imposta(false));
   }
 </script>

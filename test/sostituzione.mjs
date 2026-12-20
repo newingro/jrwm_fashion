@@ -5,20 +5,23 @@
 // 3. controlla rotazione, assenza di metadati, variante da 720 e nessun ingrandimento;
 // 4. costruisce il sito con un manifest temporaneo in cui la copertina punta alla nuova foto;
 // 5. controlla HTML, srcset, impronta anti-cache, file pubblicati e controllo dell'output;
-// 6. controlla che il manifest rifiuti errori tipici (id doppio, file mancante, dimensioni, alt, segnaposto).
+// 6. controlla «Vedi a colori»: solo su foto autentiche approvate e davvero a colori, mai su monocromatiche;
+// 7. controlla che il manifest rifiuti errori tipici (id doppio, file mancante, dimensioni, alt, segnaposto).
 // Alla fine rimuove tutti i file di prova (anche in caso di errore).
 //
 // Uso: npm run test:sostituzione
 
 import sharp from 'sharp';
+import { chromium } from 'playwright';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { eseguiBuild, registro, verifica } from './lib/server.mjs';
+import { avviaAnteprima, eseguiBuild, registro, verifica } from './lib/server.mjs';
+import { cromaMedia, SOGLIA_MONOCROMATICA } from '../src/lib/croma.mjs';
 import { impronta, leggiWebp, validaFile, validaStruttura } from '../src/lib/media-core.mjs';
 
 const RIS = 'test-risultati/sostituzione';
 const ID = 'prova-sostituzione';
-const DA_PULIRE = [`media/${ID}.webp`, `media/${ID}-720.webp`, `media/${ID}-piccola.webp`];
+const DA_PULIRE = [`media/${ID}.webp`, `media/${ID}-720.webp`, `media/${ID}-piccola.webp`, `media/${ID}-mono.webp`];
 mkdirSync(RIS, { recursive: true });
 const r = registro('Sostituzione foto');
 
@@ -102,12 +105,13 @@ try {
   await r.prova('build e HTML aggiornati', async () => {
     await eseguiBuild({ JRWM_MANIFEST: percorso, JRWM_OUTDIR: out });
     const html = readFileSync(`${out}/index.html`, 'utf8');
-    const img = html.match(/<img[^>]*class="apertura__foto"[^>]*>/)?.[0] || '';
+    const img = html.match(/class="apertura__foto"[^>]*>\s*(<img[^>]*>)/)?.[1] || '';
     const v = impronta(voce.src);
     verifica(img.includes(`src="/media/${ID}.webp?v=${v}"`), `src inatteso: ${img}`);
     verifica(img.includes(`/media/${ID}-720.webp?v=`) && img.includes('720w') && img.includes('1600w'), `srcset inatteso: ${img}`);
     verifica(/width="1600"/.test(img) && /height="1000"/.test(img), 'width/height non aggiornati');
     verifica(img.includes('fetchpriority="high"'), 'priorità alta persa');
+    verifica(/class="jrwm-photo"/.test(img), 'classe jrwm-photo persa: la foto non sarebbe in bianco e nero');
     verifica(!html.includes(vecchia.src.replace('media/', '/media/')), 'la vecchia copertina è ancora nell’HTML');
     const pubblicati = readdirSync(`${out}/media`);
     verifica(pubblicati.includes(`${ID}.webp`) && pubblicati.includes(`${ID}-720.webp`), `file mancanti: ${pubblicati}`);
@@ -133,7 +137,73 @@ try {
     return `${prima} → ${dopo}`;
   });
 
-  // ------------------------------------------------------------ 4. errori tipici rifiutati
+
+  // ------------------------------------------------------------ 4. «Vedi a colori»
+  r.sezione('Vedi a colori nell’ingrandimento');
+  const mono = `media/${ID}-mono.webp`;
+  const maglia = base.find((v) => v.id === 'maglia');
+  await sharp(maglia.src).grayscale().webp({ quality: 82 }).toFile(mono);
+  const conColori = base.map((v) => {
+    if (v.id === 'completo') return { ...v, origin: 'foto', approvedForLive: true };
+    if (v.id === 'maglia') return { ...v, origin: 'foto', approvedForLive: true, src: mono, small: null };
+    return v;
+  });
+  const percorsoColori = `${RIS}/media-colori.json`;
+  const outColori = `${RIS}/dist-colori`;
+  writeFileSync(percorsoColori, JSON.stringify(conColori, null, 2));
+  rmSync(outColori, { recursive: true, force: true });
+
+  await r.prova('la misura del colore distingue originale e monocromatica', async () => {
+    const a = await cromaMedia(base.find((v) => v.id === 'completo').src);
+    const b = await cromaMedia(mono);
+    verifica(a >= SOGLIA_MONOCROMATICA && b < SOGLIA_MONOCROMATICA, `croma ${a.toFixed(1)} / ${b.toFixed(1)} (soglia ${SOGLIA_MONOCROMATICA})`);
+    return `completo ${a.toFixed(1)}, copia monocromatica ${b.toFixed(1)}`;
+  });
+
+  await r.prova('pulsante solo sulla foto autentica a colori; il ritorno ripristina il bianco e nero', async () => {
+    const env = { JRWM_MANIFEST: percorsoColori, JRWM_OUTDIR: outColori };
+    await eseguiBuild(env);
+    const server = await avviaAnteprima(env);
+    const browser = await chromium.launch();
+    try {
+      const pagina = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+      await pagina.goto(`${server.base}/`);
+      const stato = async () =>
+        pagina.evaluate(() => {
+          const b = document.querySelector('.lightbox__colore');
+          const img = document.querySelector('.lightbox img');
+          return { visibile: b && !b.hidden && b.offsetParent !== null, testo: b?.textContent?.trim(), premuto: b?.getAttribute('aria-pressed'), filtro: img ? getComputedStyle(img).filter : '' };
+        });
+      const voci = pagina.locator('.lookbook__link');
+      const esiti = [];
+      for (const [i, nome, atteso] of [[0, 'completo (foto approvata a colori)', true], [1, 'maglia (foto approvata ma monocromatica)', false], [2, 'abito (immagine IA)', false]]) {
+        await voci.nth(i).click();
+        await pagina.waitForSelector('.lightbox[open]');
+        const s = await stato();
+        verifica(s.visibile === atteso, `${nome}: pulsante ${s.visibile ? 'visibile' : 'nascosto'}`);
+        verifica(/grayscale\(1\)/.test(s.filtro), `${nome}: all’apertura la foto non è in bianco e nero (${s.filtro})`);
+        if (atteso) {
+          await pagina.locator('.lightbox__colore').click();
+          const dopo = await stato();
+          verifica(dopo.premuto === 'true' && /Torna al bianco e nero/.test(dopo.testo) && !/grayscale\(1\)/.test(dopo.filtro), `a colori: ${JSON.stringify(dopo)}`);
+          await pagina.locator('.lightbox__colore').click();
+          const ritorno = await stato();
+          verifica(ritorno.premuto === 'false' && /Vedi a colori/.test(ritorno.testo) && /grayscale\(1\)/.test(ritorno.filtro), `ritorno: ${JSON.stringify(ritorno)}`);
+        }
+        esiti.push(`${nome.split(' ')[0]} ${s.visibile ? 'sì' : 'no'}`);
+        await pagina.keyboard.press('Escape');
+        await pagina.waitForFunction(() => !document.querySelector('.lightbox[open]'));
+      }
+      const griglia = await pagina.evaluate(() => [...document.querySelectorAll('.lookbook img')].every((i) => /grayscale\(1\)/.test(getComputedStyle(i).filter)));
+      verifica(griglia, 'in griglia una foto approvata non è in bianco e nero');
+      return esiti.join(', ');
+    } finally {
+      await browser.close();
+      await server.ferma();
+    }
+  });
+
+  // ------------------------------------------------------------ 5. errori tipici rifiutati
   r.sezione('Errori tipici nel manifest');
   const casi = [
     ['id duplicato', (m) => [...m, { ...m[1] }], /id duplicato/],
@@ -168,6 +238,7 @@ try {
   for (const f of DA_PULIRE) rmSync(f, { force: true });
   rmSync(`${RIS}/dist`, { recursive: true, force: true });
   rmSync(`${RIS}/dist-errato`, { recursive: true, force: true });
+  rmSync(`${RIS}/dist-colori`, { recursive: true, force: true });
 }
 
 r.sezione('Pulizia');

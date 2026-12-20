@@ -1,15 +1,16 @@
 #!/usr/bin/env node
-// Collaudo nel browser della build in dist/ (o di BASE_URL se impostato).
-// Larghezze 320, 390, 768, 1024, 1440; zoom 200%; script disattivati;
-// movimento ridotto; menu, ancore, dialog, contatti, pagine legali, 404;
-// richieste esterne, cookie e archiviazione; contrasto; misure di laboratorio.
+// Collaudo nel browser della build in dist/ (o di BASE_URL se impostato), versione
+// in bianco e nero. Larghezze 320, 375, 390, 768, 1024, 1440; primo schermo su
+// smartphone; ritaglio della copertina; colori calcolati; menu, barra in basso,
+// ingrandimento, contatti e copia dell'indirizzo; attributi di conversione;
+// pagine legali e 404; script disattivati; font di riserva; zoom 200%; movimento
+// ridotto; contrasto; richieste esterne e archiviazione; misure di laboratorio.
 //
-// Uso: npm run build && npm test            (opzione --schermate per aggiornare docs/schermate)
+// Uso: npm run build:demo && npm test      (--schermate aggiorna docs/schermate)
 
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
 import { avviaAnteprima, registro, verifica } from './lib/server.mjs';
 
 const SCHERMATE = process.argv.includes('--schermate');
@@ -19,6 +20,12 @@ if (SCHERMATE) mkdirSync('docs/schermate', { recursive: true });
 
 const azienda = JSON.parse(readFileSync('dati/azienda.json', 'utf8'));
 const S = azienda.showroom;
+const INDIRIZZO = `${S.via}, ${S.cap} ${S.citta} (${S.provincia})`;
+// Scatti del lookbook come li mostra l'anteprima (stesso criterio del sito).
+const LOOK = JSON.parse(readFileSync(process.env.JRWM_MANIFEST || 'dati/media.json', 'utf8'))
+  .filter((v) => v.section === 'lookbook' && v.preview === true)
+  .sort((a, b) => a.order - b.order);
+const due = (n) => String(n).padStart(2, '0');
 
 let server = null;
 const BASE = process.env.BASE_URL || ((server = await avviaAnteprima()), server.base);
@@ -26,23 +33,80 @@ const origine = new URL(BASE).origin;
 const browser = await chromium.launch();
 const r = registro('Collaudo');
 
-// Raccolta globale di richieste esterne, cookie e intestazioni Set-Cookie.
+// Raccolta globale di richieste esterne e intestazioni Set-Cookie.
 const esterne = new Set();
 const setCookie = new Set();
 async function nuovoContesto(opz = {}) {
   const c = await browser.newContext({ deviceScaleFactor: 1, ...opz });
-  // Rettangoli dei soli nodi di testo (non dei blocchi che li contengono).
   await c.addInitScript(() => {
+    // Rettangoli dei soli nodi di testo (non dei blocchi che li contengono).
     window.rettangoliTesto = (e) => {
       const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
       const out = [];
       for (let n = w.nextNode(); n; n = w.nextNode()) {
-        if (!n.textContent.trim()) continue;
+        if (!n.textContent.trim() || n.parentElement.closest('.sr-only')) continue;
         const rg = document.createRange();
         rg.selectNodeContents(n);
-        out.push(...Array.from(rg.getClientRects()).filter((r) => r.width > 0 && r.height > 0));
+        out.push(...Array.from(rg.getClientRects()).filter((q) => q.width > 0 && q.height > 0));
       }
       return out;
+    };
+    // Controllo dei colori calcolati di tutti gli elementi visibili.
+    window.controllaColori = (radice = document.body) => {
+      const PALETTE = new Set(['0,0,0', '255,255,255', '72,72,72', '215,215,215']);
+      const errori = [];
+      const nome = (e) => (e.className?.baseVal ?? e.className ?? '').toString().split(' ')[0] || e.tagName.toLowerCase();
+      const prova = (e, prop, val) => {
+        if (!val || val === 'none' || val === 'transparent') return;
+        const m = val.match(/rgba?\(([^)]+)\)/);
+        if (!m) return errori.push(`${nome(e)} ${prop}: ${val}`);
+        const v = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+        const a = v.length > 3 ? v[3] : 1;
+        if (a === 0) return;
+        if (a < 1) errori.push(`${nome(e)} ${prop} trasparente: ${val}`);
+        else if (!PALETTE.has(v.slice(0, 3).join(','))) errori.push(`${nome(e)} ${prop}: ${val}`);
+      };
+      for (const e of [radice, ...radice.querySelectorAll('*')]) {
+        if (!e.getClientRects().length) continue;
+        const c = getComputedStyle(e);
+        if (c.visibility === 'hidden') continue;
+        prova(e, 'color', c.color);
+        prova(e, 'background-color', c.backgroundColor);
+        prova(e, 'text-decoration-color', c.textDecorationColor);
+        for (const lato of ['Top', 'Right', 'Bottom', 'Left']) {
+          if (parseFloat(c[`border${lato}Width`]) > 0 && c[`border${lato}Style`] !== 'none') prova(e, `border-${lato}`, c[`border${lato}Color`]);
+        }
+        if (e instanceof SVGElement) {
+          prova(e, 'fill', c.fill);
+          prova(e, 'stroke', c.stroke);
+        }
+        if (c.boxShadow !== 'none') errori.push(`${nome(e)} ombra ${c.boxShadow}`);
+        if (c.textShadow !== 'none') errori.push(`${nome(e)} ombra del testo`);
+        if (c.backgroundImage !== 'none') errori.push(`${nome(e)} immagine di sfondo o sfumatura`);
+        if (['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight'].some((k) => parseFloat(c[`border${k}Radius`]) > 0)) errori.push(`${nome(e)} angolo arrotondato`);
+        if (parseFloat(c.opacity) < 1) errori.push(`${nome(e)} opacità ${c.opacity}`);
+        if (e.tagName === 'IMG' && e.closest('main, dialog')) {
+          if (!e.classList.contains('jrwm-photo')) errori.push(`foto senza classe jrwm-photo: ${e.currentSrc}`);
+          else if (e.dataset.view !== 'original' && c.filter !== 'grayscale(1)') errori.push(`foto non in bianco e nero (${c.filter}): ${e.currentSrc}`);
+        }
+      }
+      return [...new Set(errori)];
+    };
+    // Quota di un riquadro della foto (frazioni dell'immagine) visibile nell'elemento.
+    window.quotaVisibile = (img, riquadro) => {
+      const b = img.getBoundingClientRect();
+      const scala = Math.max(b.width / img.naturalWidth, b.height / img.naturalHeight);
+      const dw = img.naturalWidth * scala;
+      const dh = img.naturalHeight * scala;
+      const [px, py] = getComputedStyle(img).objectPosition.split(' ').map((v) => parseFloat(v) / 100);
+      const ox = b.left + (b.width - dw) * px;
+      const oy = b.top + (b.height - dh) * py;
+      const l = ox + riquadro.x0 * dw;
+      const rr = ox + riquadro.x1 * dw;
+      const t = oy + riquadro.y0 * dh;
+      const bb = oy + riquadro.y1 * dh;
+      const vis = Math.max(0, Math.min(rr, b.right) - Math.max(l, b.left)) * Math.max(0, Math.min(bb, b.bottom) - Math.max(t, b.top));
+      return vis / ((rr - l) * (bb - t));
     };
   });
   c.on('request', (q) => {
@@ -61,20 +125,24 @@ async function caricaTutto(p) {
   await p.evaluate(async () => {
     for (let y = 0; y < document.body.scrollHeight; y += innerHeight * 0.6) {
       scrollTo(0, y);
-      await new Promise((r) => setTimeout(r, 50));
+      await new Promise((ok) => setTimeout(ok, 50));
     }
     scrollTo(0, 0);
   });
   await p.waitForLoadState('networkidle');
   await p.waitForFunction(() => Array.from(document.images).every((i) => i.complete));
+  await p.waitForTimeout(250);
 }
 
-// Riquadro del viso nella copertina attuale (frazioni dell'immagine 1536×1024).
-// Se la copertina cambia, la prova del viso si salta e va rivista a occhio.
-const VISO = { x0: 0.65, x1: 0.83, y0: 0.02, y1: 0.235 };
+// Riquadri della copertina attuale (frazioni dell'immagine 1254×1254), controllati
+// a occhio sul file. Se la copertina cambia, le prove del ritaglio si saltano.
+const VISO = { x0: 0.55, x1: 0.75, y0: 0.1, y1: 0.35 };
+const MANO = { x0: 0.24, x1: 0.38, y0: 0.51, y1: 0.65 };
+const RISVOLTO = { x0: 0.12, x1: 0.3, y0: 0.25, y1: 0.6 };
 
 const LARGHEZZE = [
   [320, 568],
+  [375, 667],
   [390, 844],
   [768, 1024],
   [1024, 768],
@@ -84,24 +152,162 @@ const LARGHEZZE = [
 // ---------------------------------------------------------------- Home per larghezza
 for (const [w, h] of LARGHEZZE) {
   r.sezione(`Home a ${w}×${h}`);
-  const ctx = await nuovoContesto({ viewport: { width: w, height: h } });
+  const mobile = w < 768;
+  const ctx = await nuovoContesto({ viewport: { width: w, height: h }, hasTouch: mobile, isMobile: mobile });
   const p = await ctx.newPage();
   const scaricati = [];
   p.on('request', (q) => q.url().includes('/media/') && scaricati.push(new URL(q.url()).pathname));
   await p.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await p.evaluate(() => document.fonts.ready);
 
-  await r.prova('azioni dell’apertura visibili senza scorrere', async () => {
-    const v = await p.evaluate(() =>
-      ['.apertura .pulsante', '.apertura .link-sottolineato'].map((s) => document.querySelector(s).getBoundingClientRect().bottom),
-    );
-    verifica(v.every((b) => b <= h), `fondo dei pulsanti a ${v.map(Math.round)} px, finestra ${h}`);
-    return `pulsanti entro ${Math.round(Math.max(...v))} px su ${h}`;
+  if (mobile) {
+    await r.prova('primo schermo: nome, attività, città, indirizzo, Maps e Chiama senza aprire il menu', async () => {
+      const d = await p.evaluate(() => {
+        const voci = {
+          nome: '.testata__logo img',
+          attivita: '.apertura .occhiello',
+          titolo: '.apertura__titolo',
+          indirizzo: '.apertura__indirizzo',
+          maps: '.apertura__azioni .pulsante',
+          chiama: '.apertura__chiama',
+          indicazioniTestata: '.testata__indicazioni',
+        };
+        return Object.fromEntries(Object.entries(voci).map(([k, s]) => {
+          const e = document.querySelector(s);
+          const b = e.getBoundingClientRect();
+          const cima = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+          return [k, { dentro: b.top >= 0 && b.bottom <= innerHeight && b.width > 0, scoperto: !!cima && (e === cima || e.contains(cima)), fondo: Math.round(b.bottom) }];
+        }));
+      });
+      const testo = await p.evaluate(() => [document.querySelector('.apertura__titolo').textContent, document.querySelector('.apertura .occhiello').textContent].join(' '));
+      verifica(/Prato/.test(testo) && /Ingrosso/.test(testo), `testo: ${testo}`);
+      const ko = Object.entries(d).filter(([k, v]) => !(v.dentro && v.scoperto) && (w === 390 || ['maps', 'indicazioniTestata', 'nome'].includes(k)));
+      verifica(!ko.length, `fuori dal primo schermo o coperti: ${ko.map(([k, v]) => `${k} (fondo ${v.fondo})`)}`);
+      return w === 390 ? `tutto entro ${Math.max(...Object.values(d).map((v) => v.fondo))} px su ${h}` : `indicazioni subito raggiungibili (pulsante a ${d.maps.fondo} px)`;
+    });
+
+    await r.prova('testi dell’apertura senza sovrapposizioni e senza tagli', async () => {
+      const d = await p.evaluate(() => {
+        const blocchi = Array.from(document.querySelectorAll('.apertura__testo > *, .apertura__azioni > *, .apertura__foto')).filter((e) => e.offsetParent !== null);
+        const q = blocchi.map((e) => ({ e, n: e.className, b: e.getBoundingClientRect(), largo: e.scrollWidth > e.clientWidth + 1 }));
+        const sovrapposti = [];
+        for (let i = 0; i < q.length; i++) for (let j = i + 1; j < q.length; j++) {
+          const a = q[i].b, b = q[j].b;
+          if (q[i].e.contains(q[j].e) || q[j].e.contains(q[i].e)) continue;
+          if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) sovrapposti.push(`${q[i].n} / ${q[j].n}`);
+        }
+        return { sovrapposti, tagliati: q.filter((x) => x.largo).map((x) => x.n) };
+      });
+      verifica(!d.sovrapposti.length, `sovrapposti: ${d.sovrapposti}`);
+      verifica(!d.tagliati.length, `testo che esce dal blocco: ${d.tagliati}`);
+    });
+  }
+
+  await r.prova('un solo H1 su due righe, dimensione adatta alla larghezza', async () => {
+    const d = await p.evaluate(() => {
+      const h1 = document.querySelectorAll('h1');
+      const c = getComputedStyle(h1[0]);
+      const righe = Array.from(h1[0].querySelectorAll('.titolo__riga')).map((s) => {
+        const tops = new Set(rettangoliTesto(s).map((q) => Math.round(q.top / 4)));
+        return { testo: s.textContent.trim(), righe: tops.size };
+      });
+      return { n: h1.length, testo: h1[0].textContent.replace(/\s+/g, ' ').trim(), px: parseFloat(c.fontSize), font: c.fontFamily, righe, corsivo: h1[0].querySelector('em')?.textContent };
+    });
+    verifica(d.n === 1 && d.testo === 'Pronto moda donna a Prato.', `h1: ${d.n} “${d.testo}”`);
+    verifica(d.righe.length === 2 && d.righe.every((x) => x.righe === 1), `righe: ${JSON.stringify(d.righe)}`);
+    verifica(d.corsivo === 'a Prato.', `corsivo su “${d.corsivo}”`);
+    verifica(/Bodoni Moda/.test(d.font), `font ${d.font}`);
+    if (w === 1440) verifica(d.px >= 86 && d.px <= 96, `H1 ${d.px} px invece di circa 94`);
+    if (w === 390) verifica(d.px >= 52 && d.px <= 56, `H1 ${d.px} px invece di circa 54`);
+    return `H1 ${d.px.toFixed(1)} px, “${d.righe.map((x) => x.testo).join(' / ')}”`;
+  });
+
+  await r.prova('fascia dell’intestazione, logo e margini', async () => {
+    const d = await p.evaluate(() => {
+      const testata = document.querySelector('.testata').getBoundingClientRect();
+      const logo = document.querySelector('.testata__logo img').getBoundingClientRect();
+      const occhiello = document.querySelector('.apertura .occhiello').getBoundingClientRect();
+      const lookbook = document.querySelector('.lookbook .contenitore').firstElementChild.getBoundingClientRect();
+      return {
+        alt: testata.height,
+        filetto: getComputedStyle(document.querySelector('.testata')).borderBottomWidth,
+        logoW: logo.width,
+        centro: logo.left + logo.width / 2 - document.documentElement.clientWidth / 2,
+        logoSx: logo.left,
+        margineApertura: occhiello.left,
+        margine: lookbook.left,
+      };
+    });
+    verifica(d.filetto === '1px', `filetto ${d.filetto}`);
+    if (w >= 1024) {
+      verifica(Math.abs(d.alt - 91) <= 1.5, `intestazione ${d.alt} px invece di circa 90`);
+      verifica(Math.abs(d.logoW - 134) <= 0.5, `logo largo ${d.logoW}`);
+      verifica(Math.abs(d.centro) <= 2, `logo spostato di ${d.centro.toFixed(1)} px dal centro della finestra`);
+    } else {
+      verifica(Math.abs(d.alt - 63) <= 1.5, `intestazione ${d.alt} px invece di circa 62`);
+      verifica(Math.abs(d.logoW - 95) <= 0.5 && Math.abs(d.logoSx - d.margine) <= 1.5, `logo ${d.logoW} px a ${d.logoSx} px da sinistra`);
+    }
+    const atteso = w < 424 ? 20 : w * 0.0472;
+    verifica(Math.abs(d.margine - atteso) <= 1.5, `margine ${d.margine} px invece di ${atteso.toFixed(1)}`);
+    if (w === 1440) verifica(Math.abs(d.margineApertura - 68) <= 1, `margine del testo nell’apertura ${d.margineApertura} px`);
+    return `intestazione ${Math.round(d.alt)} px, logo ${d.logoW} px${w >= 1024 ? `, centro a ${d.centro.toFixed(1)} px` : ''}, margine ${d.margine.toFixed(1)} px`;
+  });
+
+  await r.prova('apertura: testo su bianco e foto in proporzione', async () => {
+    const d = await p.evaluate(() => {
+      const t = document.querySelector('.apertura__testo').getBoundingClientRect();
+      const f = document.querySelector('.apertura__foto').getBoundingClientRect();
+      const testata = document.querySelector('.testata').getBoundingClientRect();
+      const testi = rettangoliTesto(document.querySelector('.apertura__testo'));
+      const sullaFoto = testi.filter((q) => q.right > f.left + 1 && q.left < f.right - 1 && q.bottom > f.top + 1 && q.top < f.bottom - 1).length;
+      // Nessun contenuto dell'apertura deve uscire dal blocco e invadere la sezione dopo.
+      const a = document.querySelector('.apertura').getBoundingClientRect();
+      const dopo = document.querySelector('.apertura').nextElementSibling?.getBoundingClientRect();
+      const fuori = Math.max(t.bottom, f.bottom) - a.bottom;
+      return { t: [t.left, t.top, t.width, t.height], f: [f.left, f.top, f.width, f.height, f.right], cw: document.documentElement.clientWidth, sotto: testata.bottom, sullaFoto, fuori, sovrapposta: dopo ? a.bottom - dopo.top : 0 };
+    });
+    verifica(!d.sullaFoto, `${d.sullaFoto} righe di testo sopra la foto`);
+    verifica(d.fuori <= 1 && d.sovrapposta <= 1, `l’apertura esce dal suo blocco di ${Math.round(Math.max(d.fuori, d.sovrapposta))} px`);
+    if (w >= 768) verifica(Math.abs(d.f[3] - d.t[3]) <= 1, `foto alta ${d.f[3]} px, colonna di testo ${d.t[3]} px`);
+    if (w >= 768) {
+      verifica(Math.abs(d.t[2] - d.cw * 0.48) <= 2, `pannello bianco largo ${d.t[2]} px invece del 48%`);
+      verifica(Math.abs(d.f[0] - (d.t[0] + d.t[2])) <= 1 && Math.abs(d.f[4] - d.cw) <= 1, 'colonne non affiancate senza spazio');
+      verifica(Math.abs(d.f[1] - d.sotto) <= 1, 'foto non attaccata all’intestazione');
+      if (w === 1440) verifica(Math.abs(d.f[2] - 748) <= 4 && Math.abs(d.f[3] - 696) <= 8, `foto ${d.f[2]}×${d.f[3]} invece di circa 748×696`);
+    } else if (h >= 640) {
+      verifica(d.f[1] < d.t[1], 'su smartphone la foto deve stare sopra il testo');
+      if (w === 390) verifica(Math.abs(d.f[3] - 304) <= 6, `foto alta ${d.f[3]} px invece di circa 304`);
+    } else {
+      verifica(d.t[1] < d.f[1], 'sui telefoni bassi il testo deve precedere la foto');
+    }
+    return `foto ${Math.round(d.f[2])}×${Math.round(d.f[3])}`;
+  });
+
+  await r.prova('ritaglio della copertina: viso, mano e risvolto', async () => {
+    await p.waitForFunction(() => document.querySelector('.apertura__foto img')?.complete);
+    const d = await p.evaluate(([viso, mano, risvolto]) => {
+      const img = document.querySelector('.apertura__foto img');
+      if (!img.currentSrc.includes('/media/copertina')) return null;
+      return { viso: quotaVisibile(img, viso), mano: quotaVisibile(img, mano), risvolto: quotaVisibile(img, risvolto) };
+    }, [VISO, MANO, RISVOLTO]);
+    if (!d) return 'copertina diversa: prova saltata, controllare a occhio';
+    verifica(d.viso >= 0.98 && d.mano >= 0.98 && d.risvolto >= 0.8, JSON.stringify(d));
+    return `viso ${Math.round(d.viso * 100)}%, mano ${Math.round(d.mano * 100)}%, risvolto ${Math.round(d.risvolto * 100)}%`;
+  });
+
+  await r.prova('nessuna animazione d’ingresso su titolo e azione principale', async () => {
+    const d = await p.evaluate(() => ({
+      animazioni: document.getAnimations().length,
+      h1: getComputedStyle(document.querySelector('h1')).opacity,
+      maps: getComputedStyle(document.querySelector('.apertura__azioni .pulsante')).opacity,
+    }));
+    verifica(!d.animazioni && d.h1 === '1' && d.maps === '1', JSON.stringify(d));
   });
 
   await caricaTutto(p);
 
   await r.prova('nessuno scorrimento orizzontale', async () => {
-    const d = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    const d = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     verifica(d <= 0, `contenuto più largo di ${d} px`);
   });
 
@@ -116,219 +322,360 @@ for (const [w, h] of LARGHEZZE) {
     return scaricati.map((u) => u.replace('/media/', '')).join(', ');
   });
 
-  await r.prova('un solo H1 e dimensioni dei titoli', async () => {
-    const d = await p.evaluate(() => {
-      const h1 = document.querySelectorAll('h1');
-      return { n: h1.length, testo: h1[0]?.textContent.replace(/\s+/g, ' ').trim(), px: parseFloat(getComputedStyle(h1[0]).fontSize) };
-    });
-    verifica(d.n === 1 && d.testo === 'Pronto moda donna.', `h1: ${d.n} “${d.testo}”`);
-    if (w === 1440) verifica(Math.abs(d.px - 100) <= 2, `H1 ${d.px} px invece di circa 100`);
-    if (w === 390) verifica(d.px >= 54 && d.px <= 58, `H1 ${d.px} px invece di 54–58`);
-    return `H1 ${Math.round(d.px)} px`;
+  await r.prova('solo bianco, nero, #484848 e #d7d7d7; foto in bianco e nero; angoli vivi', async () => {
+    const e = await p.evaluate(() => controllaColori());
+    verifica(!e.length, e.slice(0, 12).join('; '));
   });
 
-  await r.prova('altezze di intestazione e apertura', async () => {
+  await r.prova('testo corrente 16–19 px, interlinea 1,45–1,6, font locali', async () => {
     const d = await p.evaluate(() => ({
-      testata: document.querySelector('.testata').getBoundingClientRect().height,
-      apertura: document.querySelector('.apertura').getBoundingClientRect().height,
-    }));
-    if (w >= 768) verifica(Math.abs(d.testata - 88) <= 1, `intestazione ${d.testata} px`);
-    else verifica(Math.abs(d.testata - 64) <= 1, `intestazione ${d.testata} px`);
-    if (w === 1440) verifica(Math.abs(d.apertura - 685) <= 10, `apertura ${d.apertura} px invece di circa 685`);
-    return `intestazione ${d.testata}, apertura ${Math.round(d.apertura)} px`;
-  });
-
-  await r.prova('volto libero: nessun testo sopra il viso della copertina', async () => {
-    const d = await p.evaluate((viso) => {
-      const img = document.querySelector('.apertura__foto');
-      if (!img || !img.currentSrc.includes('/media/copertina')) return null;
-      const b = img.getBoundingClientRect();
-      const scala = Math.max(b.width / img.naturalWidth, b.height / img.naturalHeight);
-      const dw = img.naturalWidth * scala;
-      const dh = img.naturalHeight * scala;
-      const [px, py] = getComputedStyle(img).objectPosition.split(' ').map((v) => parseFloat(v) / 100);
-      const ox = b.left + (b.width - dw) * px;
-      const oy = b.top + (b.height - dh) * py;
-      const v = { l: ox + viso.x0 * dw, r: ox + viso.x1 * dw, t: oy + viso.y0 * dh, b: oy + viso.y1 * dh };
-      const testi = Array.from(document.querySelectorAll('.apertura__contenuto > *, .apertura__azioni > *, .apertura__lookbook'))
-        .filter((e) => e.offsetParent !== null)
-        .flatMap((e) => rettangoliTesto(e).map((q) => ({ e: e.className || e.tagName, q })));
-      const sopra = testi.filter(({ q }) => q.right > v.l && q.left < v.r && q.bottom > v.t && q.top < v.b).map((t) => t.e);
-      return { sopra: [...new Set(sopra)], visibile: Math.round(Math.max(0, Math.min(v.r, innerWidth) - Math.max(v.l, 0))) };
-    }, VISO);
-    if (!d) return 'copertina diversa: prova saltata';
-    verifica(!d.sopra.length, `testo sopra il viso: ${d.sopra}`);
-    verifica(d.visibile > 40, `viso fuori inquadratura (${d.visibile} px visibili)`);
-    return `viso libero, ${d.visibile} px di larghezza visibili`;
-  });
-
-  await r.prova('testo corrente 16–19 px, interlinea ≥ 1,45', async () => {
-    const d = await p.evaluate(() =>
-      ['.lookbook__intro', '.showroom__paragrafo', '.apertura__testo', '.contatti__orari'].map((s) => {
+      misure: ['.apertura__paragrafo', '.lookbook__intro', '.showroom__paragrafo', '.contatti__orari'].map((s) => {
         const c = getComputedStyle(document.querySelector(s));
-        return [s, parseFloat(c.fontSize), parseFloat(c.lineHeight) / parseFloat(c.fontSize)];
+        return [s, parseFloat(c.fontSize), parseFloat(c.lineHeight) / parseFloat(c.fontSize), c.fontFamily];
       }),
-    );
-    for (const [s, px, lh] of d) verifica(px >= 16 && px <= 19.01 && lh >= 1.45, `${s}: ${px} px, interlinea ${lh.toFixed(2)}`);
-    return d.map(([, px]) => px.toFixed(1)).join('/') + ' px';
+      font: ['400 16px "DM Sans"', '400 16px "Bodoni Moda"', 'italic 400 16px "Bodoni Moda"'].map((f) => document.fonts.check(f)),
+    }));
+    for (const [s, px, lh, f] of d.misure) verifica(px >= 16 && px <= 19.01 && lh >= 1.449 && lh <= 1.601 && /DM Sans/.test(f), `${s}: ${px} px, interlinea ${lh.toFixed(2)}, ${f}`);
+    verifica(d.font.every(Boolean), `font non caricati: ${d.font}`);
+    return d.misure.map(([, px, lh]) => `${px.toFixed(1)}/${lh.toFixed(2)}`).join(' ');
   });
 
-  await r.prova('bersagli tattili di almeno 44 px', async () => {
-    const piccoli = await p.evaluate(() =>
-      Array.from(document.querySelectorAll('a, button, summary'))
-        .filter((e) => e.offsetParent !== null && !e.closest('dialog') && !e.classList.contains('salta'))
-        .map((e) => {
-          const b = e.getBoundingClientRect();
-          const t = (e.textContent.trim() || e.querySelector('img')?.alt || e.getAttribute('aria-label') || e.className).slice(0, 30);
-          return { t, w: b.width, h: b.height };
-        })
-        .filter((b) => b.w > 0 && b.h > 0 && (b.w < 44 || b.h < 44)),
-    );
-    verifica(!piccoli.length, piccoli.map((b) => `“${b.t}” ${Math.round(b.w)}×${Math.round(b.h)}`).join(', '));
+  await r.prova('bersagli di almeno 44 px e pulsanti alti 50–58 px', async () => {
+    const d = await p.evaluate(() => {
+      const visibili = Array.from(document.querySelectorAll('a, button')).filter((e) => e.getClientRects().length && !e.closest('dialog, .barra, .menu__pannello') && !e.classList.contains('salta'));
+      const piccoli = visibili
+        .map((e) => ({ t: (e.textContent.trim() || e.querySelector('img')?.alt || e.className).slice(0, 30), b: e.getBoundingClientRect() }))
+        .filter(({ b }) => b.width < 44 || b.height < 44)
+        .map(({ t, b }) => `“${t}” ${Math.round(b.width)}×${Math.round(b.height)}`);
+      const pulsanti = Array.from(document.querySelectorAll('main .pulsante, .apertura__chiama, .testata__indicazioni'))
+        .filter((e) => e.getClientRects().length && (e.classList.contains('pulsante') || getComputedStyle(e).borderTopWidth !== '0px'))
+        .map((e) => [e.textContent.trim().slice(0, 20), e.getBoundingClientRect().height]);
+      return { piccoli, pulsanti };
+    });
+    verifica(!d.piccoli.length, d.piccoli.join(', '));
+    const fuori = d.pulsanti.filter(([, hh]) => hh < 50 || hh > 58);
+    verifica(!fuori.length, `pulsanti fuori misura: ${fuori.map(([t, hh]) => `${t} ${hh}`)}`);
+    return `pulsanti ${[...new Set(d.pulsanti.map(([, hh]) => Math.round(hh)))].join('/')} px`;
   });
 
-  await r.prova('disposizione del lookbook', async () => {
+  await r.prova('spazio tra le sezioni 56–112 px', async () => {
+    const v = await p.evaluate(() => Array.from(document.querySelectorAll('.sezione')).map((s) => parseFloat(getComputedStyle(s).paddingTop)));
+    verifica(v.every((x) => x >= 56 && x <= 112), `spazi ${v}`);
+    return `${v[0]} px`;
+  });
+
+  await r.prova('lookbook: 4:5, 16 px tra le foto, didascalie con +', async () => {
     const v = await p.evaluate(() =>
       Array.from(document.querySelectorAll('.lookbook__cornice')).map((c) => {
         const b = c.getBoundingClientRect();
-        return { x: Math.round(b.left), y: Math.round(b.top + scrollY), w: Math.round(b.width), h: Math.round(b.height) };
+        const voce = c.closest('.lookbook__voce');
+        return { x: Math.round(b.left), y: Math.round(b.top + scrollY), w: b.width, h: b.height, nome: voce.querySelector('.lookbook__nome').textContent, piu: !!voce.querySelector('.lookbook__piu')?.getClientRects().length, bordo: getComputedStyle(voce.querySelector('.lookbook__link')).borderTopWidth };
       }),
     );
     const cont = await p.evaluate(() => document.querySelector('.lookbook__griglia').getBoundingClientRect().width);
-    verifica(v.length === 3, `${v.length} foto`);
-    for (const c of v) verifica(Math.abs(c.w / c.h - 0.8) < 0.01, `rapporto ${c.w}×${c.h} diverso da 4:5`);
-    if (w >= 768) {
-      verifica(v.every((c) => c.y === v[0].y && c.h === v[0].h), 'tre colonne non allineate o di altezza diversa');
-    } else {
-      verifica(Math.abs(v[0].w - cont) <= 1, 'il primo scatto non occupa tutta la larghezza');
-      verifica(v[1].y === v[2].y && v[1].w === v[2].w && v[1].y > v[0].y, 'secondo e terzo non affiancati');
+    verifica(v.length === LOOK.length, `${v.length} foto`);
+    verifica(v.map((c) => c.nome).join('|') === LOOK.map((l) => l.title).join('|'), `ordine ${v.map((c) => c.nome)}`);
+    for (const c of v) verifica(Math.abs(c.w / c.h - 0.8) < 0.01 && c.piu && c.bordo === '0px', `${c.nome}: ${c.w}×${c.h}, + ${c.piu}, bordo ${c.bordo}`);
+    if (v.length === 3) {
+      if (w >= 768) {
+        verifica(v.every((c) => c.y === v[0].y && Math.abs(c.h - v[0].h) < 1), 'tre colonne non allineate');
+        verifica(Math.abs(v[1].x - (v[0].x + v[0].w) - 16) <= 1, `spazio tra le foto ${v[1].x - v[0].x - v[0].w} px`);
+      } else {
+        verifica(Math.abs(v[0].w - cont) <= 1, 'la prima foto non occupa tutta la larghezza');
+        verifica(v[1].y === v[2].y && Math.abs(v[1].w - v[2].w) < 1 && v[1].y > v[0].y, 'seconda e terza non affiancate');
+      }
     }
-    return v.map((c) => `${c.w}×${c.h}`).join(' ');
+    return v.map((c) => `${Math.round(c.w)}×${Math.round(c.h)}`).join(' ');
   });
 
-  if (w === 1440 || w === 390) {
-    await p.screenshot({ path: `${RIS}/home-${w}.png`, fullPage: true });
-  }
+  await r.prova('showroom: blocco nero, foto al 54%, lato nero alto come la foto', async () => {
+    const d = await p.evaluate(() => {
+      const s = document.querySelector('.showroom').getBoundingClientRect();
+      const f = document.querySelector('.showroom__foto').getBoundingClientRect();
+      const t = document.querySelector('.showroom__testo').getBoundingClientRect();
+      return { s: [s.width, s.height], f: [f.left, f.top, f.width, f.height], t: [t.left, t.top, t.width, t.height], cw: document.documentElement.clientWidth, fondo: getComputedStyle(document.querySelector('.showroom')).backgroundColor };
+    });
+    verifica(d.fondo === 'rgb(0, 0, 0)' && Math.abs(d.s[0] - d.cw) <= 1, `fondo ${d.fondo}, largo ${d.s[0]}`);
+    if (w >= 768) {
+      verifica(Math.abs(d.f[2] - d.cw * 0.54) <= 2 && d.f[0] <= 0.5, `foto larga ${d.f[2]} px`);
+      verifica(Math.abs(d.t[3] - d.f[3]) <= 1 && Math.abs(d.s[1] - d.f[3]) <= 1, `foto ${d.f[3]} px, testo ${d.t[3]} px`);
+    } else {
+      verifica(d.f[1] < d.t[1], 'su smartphone la foto deve stare sopra il testo');
+    }
+    return `foto ${Math.round(d.f[2])}×${Math.round(d.f[3])}`;
+  });
+
+  await r.prova('dove siamo: recapiti e foto nell’ordine giusto', async () => {
+    const d = await p.evaluate(() => {
+      const t = document.querySelector('.contatti__testo').getBoundingClientRect();
+      const f = document.querySelector('.contatti__foto').getBoundingClientRect();
+      return { t: [t.left, t.top], f: [f.left, f.top] };
+    });
+    if (w >= 768) verifica(d.t[0] < d.f[0], 'recapiti non a sinistra della facciata');
+    else verifica(d.t[1] < d.f[1], 'su smartphone i recapiti devono precedere l’immagine');
+  });
+
+  if (w === 1440 || w === 390) await p.screenshot({ path: `${RIS}/home-${w}.png`, fullPage: true });
   await ctx.close();
 }
 
-// ---------------------------------------------------------------- Ancore
-r.sezione('Ancore e navigazione (1440)');
+// ---------------------------------------------------------------- Font di riserva
+r.sezione('Titolo con i font di riserva (WOFF2 bloccati)');
+for (const [w, h] of [
+  [320, 568],
+  [390, 844],
+  [768, 1024],
+  [1440, 900],
+]) {
+  await r.prova(`due righe leggibili a ${w} con Georgia e Arial`, async () => {
+    const ctx = await nuovoContesto({ viewport: { width: w, height: h } });
+    await ctx.route('**/*.woff2', (rt) => rt.abort());
+    const p = await ctx.newPage();
+    await p.goto(BASE + '/', { waitUntil: 'networkidle' });
+    const d = await p.evaluate(() => ({
+      righe: Array.from(document.querySelectorAll('.titolo__riga')).map((s) => new Set(rettangoliTesto(s).map((q) => Math.round(q.top / 4))).size),
+      largo: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      bodoni: document.fonts.check('400 16px "Bodoni Moda"') && [...document.fonts].some((f) => f.family.includes('Bodoni') && f.status === 'loaded'),
+    }));
+    await ctx.close();
+    verifica(!d.bodoni, 'il font non è stato bloccato');
+    verifica(d.righe.length === 2 && d.righe.every((x) => x === 1) && d.largo <= 0, JSON.stringify(d));
+  });
+}
+
+// ---------------------------------------------------------------- Intestazione e ancore
+r.sezione('Intestazione, ancore e focus (1440)');
 {
   const ctx = await nuovoContesto({ viewport: { width: 1440, height: 900 } });
   const p = await ctx.newPage();
   await p.goto(BASE + '/', { waitUntil: 'networkidle' });
-  for (const [sel, id] of [
-    ['.testata__nav a[href="#lookbook"]', 'lookbook'],
-    ['.testata__nav a[href="#showroom"]', 'showroom'],
-    ['.testata__nav a[href="#contatti"]', 'contatti'],
-    ['.apertura__lookbook', 'lookbook'],
-  ]) {
-    await r.prova(`${sel} porta a #${id}`, async () => {
+  for (const id of ['lookbook', 'showroom', 'contatti']) {
+    await r.prova(`“${id}” nell’intestazione porta alla sezione`, async () => {
       await p.evaluate(() => scrollTo(0, 0));
-      await p.click(sel);
-      await p.waitForFunction((id) => {
-        const t = document.getElementById(id).getBoundingClientRect().top;
-        return location.hash === '#' + id && t >= -2 && t <= 40;
+      await p.click(`.testata__nav a[href="#${id}"]`);
+      await p.waitForFunction((x) => {
+        const t = document.getElementById(x).getBoundingClientRect().top;
+        return location.hash === '#' + x && t >= -2 && t <= 40;
       }, id, { timeout: 4000 });
     });
   }
-  await r.prova('link “Come arrivare” verso le indicazioni', async () => {
-    const a = await p.$eval('.testata__arrivo', (e) => ({ href: e.href, target: e.target, rel: e.rel }));
-    verifica(a.href === S.indicazioni, `href ${a.href}`);
-    verifica(a.target === '_blank' && /noopener/.test(a.rel) && /noreferrer/.test(a.rel), 'target/rel non corretti');
+  await r.prova('il logo riporta all’inizio della pagina', async () => {
+    await p.click('.testata__logo');
+    await p.waitForFunction(() => scrollY === 0, null, { timeout: 4000 });
   });
-  await r.prova('collegamento per saltare al contenuto e focus visibile', async () => {
+  await r.prova('telefono e “Indicazioni” nell’intestazione', async () => {
+    const a = await p.$eval('.testata__indicazioni', (e) => ({ href: e.href, target: e.target, rel: e.rel, testo: e.textContent.trim(), freccia: !!e.querySelector('svg') }));
+    verifica(a.href === S.indicazioni && a.testo.startsWith('Indicazioni') && a.freccia, JSON.stringify(a));
+    verifica(a.target === '_blank' && /noopener/.test(a.rel) && /noreferrer/.test(a.rel), 'target/rel non corretti');
+    const tel = await p.$eval('.testata__telefono', (e) => [e.getAttribute('href'), e.textContent.trim()]);
+    verifica(tel[0] === S.tel && tel[1].includes(S.telefono), `telefono ${tel}`);
+  });
+  await r.prova('collegamento per saltare al contenuto e focus visibile in palette', async () => {
     await p.goto(BASE + '/', { waitUntil: 'networkidle' });
     await p.keyboard.press('Tab');
     const salta = await p.evaluate(() => {
       const e = document.activeElement;
-      const b = e.getBoundingClientRect();
-      return { cls: e.className, top: b.top, outline: getComputedStyle(e).outlineStyle };
+      return { cls: e.className, top: e.getBoundingClientRect().top };
     });
     verifica(salta.cls === 'salta' && salta.top >= 0, 'il primo Tab non mostra “Salta al contenuto”');
     const stili = [];
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 40; i++) {
       await p.keyboard.press('Tab');
       stili.push(await p.evaluate(() => {
         const e = document.activeElement;
+        if (e === document.body) return null;
         const c = getComputedStyle(e);
-        return `${e.tagName}:${c.outlineStyle}:${c.outlineWidth}`;
+        // Colore del contorno contro il fondo su cui è disegnato: fuori dall'elemento
+        // se lo scostamento è positivo, dentro se è negativo.
+        let f = parseFloat(c.outlineOffset) >= 0 ? e.parentElement : e;
+        let fondo = 'rgb(255, 255, 255)';
+        for (; f; f = f.parentElement) {
+          const b = getComputedStyle(f).backgroundColor;
+          if (!/rgba\(.*,\s*0\)$|transparent/.test(b)) { fondo = b; break; }
+        }
+        return { t: (e.textContent.trim() || e.tagName).slice(0, 24), stile: c.outlineStyle, larg: c.outlineWidth, colore: c.outlineColor, fondo };
       }));
     }
-    const senza = stili.filter((s) => /:none:|:0px$/.test(s));
-    verifica(!senza.length, `elementi senza contorno di focus: ${senza}`);
-    await p.keyboard.press('Shift+Tab');
-    return `${stili.length} elementi con contorno`;
+    stili.splice(0, stili.length, ...stili.filter(Boolean));
+    const ko = stili.filter((s) => s.stile !== 'solid' || s.larg !== '2px' || !['rgb(0, 0, 0)', 'rgb(255, 255, 255)'].includes(s.colore) || s.colore === s.fondo);
+    verifica(!ko.length, `focus non visibile: ${ko.map((s) => `${s.t} ${s.stile} ${s.larg} ${s.colore} su ${s.fondo}`).join('; ')}`);
+    return `${stili.length} elementi con contorno di 2 px`;
+  });
+  await r.prova('stati al passaggio del mouse in palette, freccia di 3 px in 180 ms', async () => {
+    await p.goto(BASE + '/', { waitUntil: 'networkidle' });
+    const errori = [];
+    for (const s of ['.testata__indicazioni', '.apertura__azioni .pulsante', '.apertura__chiama', '.testata__nav a', '.contatti__link', '.piede__legale a']) {
+      await p.hover(s);
+      await p.waitForTimeout(260);
+      errori.push(...(await p.$eval(s, (e) => controllaColori(e))));
+    }
+    await p.hover('.apertura__azioni .pulsante');
+    await p.waitForTimeout(260);
+    const f = await p.$eval('.apertura__azioni .pulsante .freccia', (e) => {
+      const m = new DOMMatrix(getComputedStyle(e).transform);
+      return { d: Math.hypot(m.e, m.f), durata: getComputedStyle(e).transitionDuration };
+    });
+    verifica(!errori.length, errori.join('; '));
+    verifica(Math.abs(f.d - 3) <= 0.1 && f.durata === '0.18s', JSON.stringify(f));
+    await p.hover('.lookbook__voce:nth-child(1) .lookbook__cornice');
+    await p.waitForTimeout(700);
+    const z = await p.$eval('.lookbook__voce:nth-child(1) img', (e) => ({ scala: new DOMMatrix(getComputedStyle(e).transform).a, filtro: getComputedStyle(e).filter }));
+    verifica(z.scala > 1 && z.scala <= 1.0201 && z.filtro === 'grayscale(1)', JSON.stringify(z));
+    return `freccia ${f.d.toFixed(2)} px in ${f.durata}, foto ×${z.scala.toFixed(3)} sempre in bianco e nero`;
   });
   await ctx.close();
 }
 
-// ---------------------------------------------------------------- Menu mobile
+// ---------------------------------------------------------------- Menu compatto
 r.sezione('Menu compatto (390)');
 {
-  const ctx = await nuovoContesto({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  const ctx = await nuovoContesto({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const p = await ctx.newPage();
   await p.goto(BASE + '/', { waitUntil: 'networkidle' });
-  const posizione = () => p.evaluate(() => [scrollY, document.querySelector('main').getBoundingClientRect().top]);
+  const aperto = () => p.evaluate(() => ({ exp: document.querySelector('.menu__pulsante').getAttribute('aria-expanded'), vis: !!document.querySelector('.menu__pannello').getClientRects().length }));
 
-  await r.prova('“Come arrivare” resta visibile accanto al menu', async () => {
-    const vis = await p.evaluate(() => {
-      const a = document.querySelector('.testata__arrivo').getBoundingClientRect();
+  await r.prova('“Indicazioni” e menu a due linee a destra del logo', async () => {
+    const d = await p.evaluate(() => {
+      const l = document.querySelector('.testata__logo').getBoundingClientRect();
+      const a = document.querySelector('.testata__indicazioni').getBoundingClientRect();
       const m = document.querySelector('.menu__pulsante').getBoundingClientRect();
-      return a.width > 0 && m.width > 0 && a.right <= m.left;
+      const btn = document.querySelector('.menu__pulsante');
+      return { ordine: l.right <= a.left && a.right <= m.left, m: [m.width, m.height], ctrl: btn.getAttribute('aria-controls'), exp: btn.getAttribute('aria-expanded'), nome: btn.textContent.trim() };
     });
-    verifica(vis, 'link o pulsante non visibili');
+    verifica(d.ordine && d.m[0] >= 44 && d.m[1] >= 44, JSON.stringify(d));
+    verifica(d.ctrl === 'menu-pannello' && d.exp === 'false' && d.nome === 'Menu', JSON.stringify(d));
   });
-  await r.prova('apertura senza spostare la pagina, chiusura con Esc e focus sul pulsante', async () => {
-    const prima = await posizione();
+  await r.prova('apertura: aria-expanded, tre ancore e “Chiama lo showroom”, pagina ferma', async () => {
+    const prima = await p.evaluate(() => scrollY);
     await p.click('.menu__pulsante');
-    verifica(await p.$eval('[data-menu]', (d) => d.open), 'il menu non si apre');
-    verifica(await p.isVisible('.menu__pannello a[href="#showroom"]'), 'voci non visibili');
-    const dopo = await posizione();
-    verifica(prima.join() === dopo.join(), `la pagina si è spostata: ${prima} → ${dopo}`);
+    const s = await aperto();
+    verifica(s.exp === 'true' && s.vis, JSON.stringify(s));
+    const voci = await p.$$eval('.menu__pannello a', (a) => a.map((e) => [e.getAttribute('href'), e.textContent.replace(/\s+/g, ' ').trim()]));
+    verifica(voci.map((v) => v[0]).join() === `#lookbook,#showroom,#contatti,${S.tel}`, `voci ${JSON.stringify(voci)}`);
+    verifica(voci[3][1].startsWith('Chiama lo showroom'), voci[3][1]);
+    verifica((await p.evaluate(() => scrollY)) === prima, 'la pagina si è spostata');
+    const colori = await p.evaluate(() => controllaColori(document.querySelector('.testata')));
+    verifica(!colori.length, colori.join('; '));
+  });
+  await r.prova('Esc chiude e riporta il focus sul pulsante', async () => {
     await p.keyboard.press('Escape');
-    verifica(!(await p.$eval('[data-menu]', (d) => d.open)), 'Esc non chiude');
+    const s = await aperto();
+    verifica(s.exp === 'false' && !s.vis, JSON.stringify(s));
     verifica(await p.evaluate(() => document.activeElement.classList.contains('menu__pulsante')), 'focus non torna al pulsante');
+  });
+  await r.prova('apribile da tastiera, Tab entra nelle voci', async () => {
+    await p.focus('.menu__pulsante');
+    await p.keyboard.press('Enter');
+    verifica((await aperto()).exp === 'true', 'Invio non apre');
+    await p.keyboard.press('Tab');
+    const f = await p.evaluate(() => document.activeElement.textContent.trim());
+    verifica(f === 'Lookbook', `dopo Tab il focus è su “${f}”`);
+    await p.keyboard.press('Escape');
   });
   await r.prova('si chiude dopo la scelta e porta alla sezione', async () => {
     await p.click('.menu__pulsante');
     await p.click('.menu__pannello a[href="#contatti"]');
-    verifica(!(await p.$eval('[data-menu]', (d) => d.open)), 'resta aperto');
+    verifica((await aperto()).exp === 'false', 'resta aperto');
     await p.waitForFunction(() => location.hash === '#contatti' && Math.abs(document.getElementById('contatti').getBoundingClientRect().top) < 40);
   });
-  await r.prova('apribile da tastiera', async () => {
-    await p.focus('.menu__pulsante');
-    await p.keyboard.press('Enter');
-    verifica(await p.$eval('[data-menu]', (d) => d.open), 'Invio non apre');
-    await p.keyboard.press('Tab');
-    const f = await p.evaluate(() => document.activeElement.textContent);
-    verifica(f.trim() === 'Lookbook', `dopo Tab il focus è su “${f}”`);
-    await p.keyboard.press('Escape');
-  });
-  await r.prova('clic esterno chiude', async () => {
-    await p.click('.menu__pulsante');
-    await p.mouse.click(200, 700);
-    verifica(!(await p.$eval('[data-menu]', (d) => d.open)), 'resta aperto');
-  });
-  if (SCHERMATE) {
+  await r.prova('clic esterno chiude; allargando la finestra si chiude', async () => {
     await p.evaluate(() => scrollTo(0, 0));
     await p.click('.menu__pulsante');
-    await p.screenshot({ path: `${RIS}/menu-390.png` });
-    await p.keyboard.press('Escape');
-  }
+    // Clic sul titolo, fuori dal pannello e lontano dai link.
+    const t = await p.$eval('.apertura__titolo', (e) => { const b = e.getBoundingClientRect(); return [b.left + 10, b.top + b.height / 2]; });
+    await p.mouse.click(t[0], t[1]);
+    verifica((await aperto()).exp === 'false', 'il clic esterno non chiude');
+    await p.click('.menu__pulsante');
+    await p.setViewportSize({ width: 1100, height: 844 });
+    await p.waitForTimeout(100);
+    const s = await p.evaluate(() => document.querySelector('.menu__pulsante').getAttribute('aria-expanded'));
+    await p.setViewportSize({ width: 390, height: 844 });
+    verifica(s === 'false', 'resta aperto oltre 1024 px');
+  });
   await ctx.close();
 }
 
-// ---------------------------------------------------------------- Dialog lookbook
+// ---------------------------------------------------------------- Barra in basso
+r.sezione('Barra in basso su smartphone (390)');
+{
+  const ctx = await nuovoContesto({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const p = await ctx.newPage();
+  await p.goto(BASE + '/', { waitUntil: 'networkidle' });
+  const barra = () => p.evaluate(() => {
+    const b = document.querySelector('[data-barra]');
+    const q = b.getBoundingClientRect();
+    return { visibile: b.classList.contains('barra--visibile') && getComputedStyle(b).visibility === 'visible', inert: b.inert, attiva: document.documentElement.classList.contains('barra-attiva'), fondo: Math.round(q.bottom), spazio: parseFloat(getComputedStyle(document.body).paddingBottom) };
+  });
+  const vai = async (y) => {
+    await p.evaluate((yy) => scrollTo(0, yy), y);
+    await p.waitForTimeout(350);
+  };
+  await r.prova('mai all’ingresso', async () => {
+    await p.waitForTimeout(500);
+    const b = await barra();
+    verifica(!b.visibile && b.inert && !b.attiva && b.spazio === 0, JSON.stringify(b));
+  });
+  await r.prova('compare dopo aver superato i pulsanti dell’apertura, con spazio compensativo', async () => {
+    const y = await p.evaluate(() => document.querySelector('#lookbook').offsetTop + 200);
+    await vai(y);
+    const b = await barra();
+    verifica(b.visibile && !b.inert && b.attiva && b.fondo === 844 && b.spazio > 60, JSON.stringify(b));
+    const l = await p.$$eval('[data-barra] a', (a) => a.map((e) => [e.getAttribute('href'), e.textContent.replace(/\s+/g, ' ').trim(), e.getBoundingClientRect().height]));
+    verifica(l[0][0] === S.indicazioni && l[0][1].startsWith('Indicazioni') && l[1][0] === S.tel && l[1][1].startsWith('Chiama'), JSON.stringify(l));
+    verifica(l.every((x) => x[2] >= 50 && x[2] <= 58), `altezze ${l.map((x) => x[2])}`);
+    const colori = await p.evaluate(() => controllaColori(document.querySelector('[data-barra]')));
+    verifica(!colori.length, colori.join('; '));
+    return `spazio in fondo ${b.spazio} px`;
+  });
+  await r.prova('sparisce quando tornano visibili i pulsanti dell’apertura', async () => {
+    await vai(0);
+    verifica(!(await barra()).visibile, 'resta visibile in cima');
+  });
+  await r.prova('sparisce con il menu aperto e torna alla chiusura', async () => {
+    const y = await p.evaluate(() => document.querySelector('#lookbook').offsetTop + 200);
+    await vai(y);
+    await p.evaluate(() => document.querySelector('.menu__pulsante').click());
+    await p.waitForTimeout(100);
+    const durante = await barra();
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(100);
+    const dopo = await barra();
+    verifica(!durante.visibile && dopo.visibile, `menu aperto ${durante.visibile}, chiuso ${dopo.visibile}`);
+  });
+  await r.prova('sparisce con la galleria aperta', async () => {
+    await p.click('.lookbook__voce:nth-child(1) .lookbook__link');
+    await p.waitForTimeout(100);
+    const b = await barra();
+    await p.keyboard.press('Escape');
+    verifica(!b.visibile, 'visibile sopra la galleria');
+  });
+  await r.prova('sparisce quando si vede il blocco dei contatti', async () => {
+    const y = await p.evaluate(() => document.querySelector('#contatti').offsetTop - 100);
+    await vai(y);
+    verifica(!(await barra()).visibile, 'visibile sopra i contatti');
+  });
+  await r.prova('non compare su desktop', async () => {
+    await p.setViewportSize({ width: 1440, height: 900 });
+    const y = await p.evaluate(() => document.querySelector('#lookbook').offsetTop + 200);
+    await vai(y);
+    const b = await barra();
+    await p.setViewportSize({ width: 390, height: 844 });
+    verifica(!b.visibile && !b.attiva, JSON.stringify(b));
+  });
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- Ingrandimento
 for (const [w, h] of [
   [1440, 900],
   [390, 844],
 ]) {
-  r.sezione(`Dialog del lookbook (${w})`);
-  const ctx = await nuovoContesto({ viewport: { width: w, height: h }, hasTouch: w < 768 });
+  r.sezione(`Ingrandimento del lookbook (${w})`);
+  const mobile = w < 768;
+  const ctx = await nuovoContesto({ viewport: { width: w, height: h }, hasTouch: mobile, isMobile: mobile });
   const p = await ctx.newPage();
   await p.goto(BASE + '/#lookbook', { waitUntil: 'networkidle' });
+  const n = LOOK.length;
   const stato = () =>
     p.evaluate(() => {
       const d = document.querySelector('[data-lightbox]');
@@ -338,7 +685,10 @@ for (const [w, h] of [
         aperto: d.open,
         contatore: d.querySelector('.lightbox__contatore').textContent.replace(/\s+/g, ' ').trim(),
         titolo: d.querySelector('[data-titolo]').textContent,
+        testo: d.querySelector('[data-testo]').textContent,
         alt: img.alt,
+        filtro: getComputedStyle(img).filter,
+        colore: !d.querySelector('[data-colore]').hidden,
         dentro: b.top >= 0 && b.left >= 0 && b.bottom <= innerHeight && b.right <= innerWidth,
         caricata: img.complete && img.naturalWidth > 0,
         focus: document.activeElement?.closest('[data-lightbox]') ? document.activeElement.textContent.trim() : document.activeElement?.className,
@@ -346,47 +696,46 @@ for (const [w, h] of [
       };
     });
 
-  await r.prova('apertura con clic: titolo, contatore, alt, focus su Chiudi', async () => {
+  await r.prova('apertura con clic: foto, titolo, testo, contatore, focus su Chiudi', async () => {
     await p.click('.lookbook__voce:nth-child(1) .lookbook__link');
     await p.waitForFunction(() => document.querySelector('[data-immagine]').complete);
     const s = await stato();
-    verifica(s.aperto && s.contatore === '01 / 03' && s.titolo === 'Il completo', JSON.stringify(s));
-    verifica(s.alt.startsWith('Completo gessato'), `alt “${s.alt}”`);
-    verifica(s.focus === 'Chiudi', `focus su ${s.focus}`);
-    verifica(s.dentro && s.caricata, 'immagine fuori dal viewport o non caricata');
+    verifica(s.aperto && s.contatore === `01 / ${due(n)}` && s.titolo === LOOK[0].title, JSON.stringify(s));
+    verifica(s.testo === LOOK[0].description && s.alt === LOOK[0].alt, `testo “${s.testo}”, alt “${s.alt}”`);
+    verifica(s.focus.startsWith('Chiudi'), `focus su ${s.focus}`);
+    verifica(s.dentro && s.caricata && s.filtro === 'grayscale(1)', 'immagine fuori dalla finestra, non caricata o a colori');
+    verifica(!s.colore, '“Vedi a colori” mostrato per un’immagine non approvata');
+    const colori = await p.evaluate(() => controllaColori(document.querySelector('[data-lightbox]')));
+    verifica(!colori.length, colori.join('; '));
   });
-  await r.prova('pagina bloccata sotto il dialog', async () => {
+  await r.prova('pagina bloccata sotto l’ingrandimento', async () => {
     const y0 = await p.evaluate(() => scrollY);
     await p.mouse.wheel(0, 800);
     await p.waitForTimeout(150);
-    const s = await stato();
-    verifica(s.bloccata && (await p.evaluate(() => scrollY)) === y0, 'la pagina scorre');
+    verifica((await stato()).bloccata && (await p.evaluate(() => scrollY)) === y0, 'la pagina scorre');
   });
   await r.prova('frecce della tastiera e pulsanti precedente/successiva', async () => {
     await p.keyboard.press('ArrowRight');
     let s = await stato();
-    verifica(s.contatore === '02 / 03' && s.titolo === 'La maglia', s.contatore);
+    verifica(s.contatore === `02 / ${due(n)}` && s.titolo === LOOK[1].title && s.testo === LOOK[1].description, s.contatore);
     await p.keyboard.press('ArrowLeft');
     await p.keyboard.press('ArrowLeft');
     s = await stato();
-    verifica(s.contatore === '03 / 03' && s.titolo === 'L’abito', `ritorno circolare: ${s.contatore}`);
+    verifica(s.contatore === `${due(n)} / ${due(n)}` && s.titolo === LOOK[n - 1].title, `ritorno circolare: ${s.contatore}`);
     await p.click('[data-successiva]');
-    s = await stato();
-    verifica(s.contatore === '01 / 03', `Successiva: ${s.contatore}`);
+    verifica((await stato()).contatore === `01 / ${due(n)}`, 'Successiva');
     await p.click('[data-precedente]');
-    s = await stato();
-    verifica(s.contatore === '03 / 03', `Precedente: ${s.contatore}`);
+    verifica((await stato()).contatore === `${due(n)} / ${due(n)}`, 'Precedente');
   });
-  await r.prova('il focus resta nel dialog', async () => {
-    for (let i = 0; i < 6; i++) await p.keyboard.press('Tab');
+  await r.prova('il focus resta nell’ingrandimento', async () => {
+    for (let i = 0; i < 8; i++) await p.keyboard.press('Tab');
     const dentro = await p.evaluate(() => !!document.activeElement.closest('[data-lightbox]') || document.activeElement === document.body);
     verifica(dentro, 'il focus esce verso la pagina');
   });
-  if (w < 768) {
+  if (mobile) {
     await r.prova('scorrimento col dito', async () => {
       const cdp = await ctx.newCDPSession(p);
-      const tocco = async (tipo, x) =>
-        cdp.send('Input.dispatchTouchEvent', { type: tipo, touchPoints: tipo === 'touchEnd' ? [] : [{ x, y: 400 }] });
+      const tocco = async (tipo, x) => cdp.send('Input.dispatchTouchEvent', { type: tipo, touchPoints: tipo === 'touchEnd' ? [] : [{ x, y: 400 }] });
       const prima = (await stato()).contatore;
       await tocco('touchStart', 320);
       for (const x of [280, 220, 160, 100]) await tocco('touchMove', x);
@@ -397,65 +746,136 @@ for (const [w, h] of [
       return `${prima} → ${dopo}`;
     });
   }
-  if (SCHERMATE) {
-    await p.waitForFunction(() => document.querySelector('[data-immagine]').complete);
-    await p.screenshot({ path: `${RIS}/dialog-${w}.png` });
-  }
   await r.prova('Esc chiude e riporta il focus sulla foto di partenza', async () => {
     await p.keyboard.press('Escape');
     await p.waitForFunction(() => !document.querySelector('[data-lightbox]').open && !document.documentElement.classList.contains('lightbox-aperto'), null, { timeout: 2000 }).catch(() => {});
     const s = await stato();
-    verifica(!s.aperto && !s.bloccata, 'dialog ancora aperto o pagina bloccata');
+    verifica(!s.aperto && !s.bloccata, 'ingrandimento ancora aperto o pagina bloccata');
     const f = await p.evaluate(() => document.activeElement.closest('.lookbook__voce')?.querySelector('.lookbook__nome').textContent);
-    verifica(f === 'Il completo', `focus su ${f}`);
+    verifica(f === LOOK[0].title, `focus su ${f}`);
   });
-  await r.prova('apertura da tastiera con Invio', async () => {
+  await r.prova('apertura da tastiera con Invio, chiusura con Chiudi', async () => {
     await p.focus('.lookbook__voce:nth-child(2) .lookbook__link');
     await p.keyboard.press('Enter');
-    const s = await stato();
-    verifica(s.aperto && s.contatore === '02 / 03', s.contatore);
+    verifica((await stato()).contatore === `02 / ${due(n)}`, 'Invio non apre la seconda foto');
     await p.click('[data-chiudi]');
     await p.waitForTimeout(50);
     verifica(!(await stato()).aperto, 'Chiudi non chiude');
   });
+  await r.prova('“Vedi dove siamo” chiude e porta ai contatti', async () => {
+    await p.click('.lookbook__voce:nth-child(3) .lookbook__link');
+    await p.click('[data-dove]');
+    await p.waitForFunction(() => Math.abs(document.getElementById('contatti').getBoundingClientRect().top) <= 40, null, { timeout: 4000 }).catch(() => {});
+    const d = await p.evaluate(() => ({
+      aperto: document.querySelector('[data-lightbox]').open,
+      hash: location.hash,
+      focus: document.activeElement.id,
+      top: Math.round(document.getElementById('contatti').getBoundingClientRect().top),
+    }));
+    verifica(!d.aperto && d.hash === '#contatti' && d.focus === 'contatti-titolo' && Math.abs(d.top) <= 40, JSON.stringify(d));
+  });
+  if (SCHERMATE) {
+    await p.click('.lookbook__voce:nth-child(2) .lookbook__link');
+    await p.waitForFunction(() => document.querySelector('[data-immagine]').complete);
+    await p.screenshot({ path: `${RIS}/dialog-${w}.png` });
+    await p.keyboard.press('Escape');
+  }
   await ctx.close();
 }
 
 // ---------------------------------------------------------------- Contatti
-r.sezione('Contatti');
+r.sezione('Dove siamo e copia dell’indirizzo');
 {
-  const ctx = await nuovoContesto({ viewport: { width: 390, height: 844 } });
+  const ctx = await nuovoContesto({ viewport: { width: 390, height: 844 }, permissions: ['clipboard-read', 'clipboard-write'] });
   const p = await ctx.newPage();
   await p.goto(BASE + '/', { waitUntil: 'networkidle' });
-  await r.prova('telefono, email, indicazioni e scheda Maps dai dati', async () => {
+  await r.prova('telefono, email e indicazioni dalla stessa fonte', async () => {
     const l = await p.evaluate(() => Array.from(document.querySelectorAll('a')).map((a) => ({ h: a.getAttribute('href'), t: a.target, r: a.rel })));
     const tel = l.filter((a) => a.h.startsWith('tel:'));
-    verifica(tel.length >= 3 && tel.every((a) => a.h === 'tel:+3905741490689'), `tel: ${tel.map((a) => a.h)}`);
-    verifica(l.some((a) => a.h === 'mailto:info@jrwmfashion.com'), 'mailto mancante');
+    verifica(tel.length >= 6 && tel.every((a) => a.h === S.tel), `tel: ${tel.map((a) => a.h)}`);
+    verifica(l.some((a) => a.h === `mailto:${S.email}`), 'mailto mancante');
     const maps = l.filter((a) => /google\.com\/maps|maps\.app\.goo\.gl/.test(a.h));
     verifica(maps.every((a) => a.t === '_blank' && /noopener/.test(a.r) && /noreferrer/.test(a.r)), 'link a Maps senza _blank/noopener/noreferrer');
-    verifica(maps.some((a) => a.h === S.maps) && maps.filter((a) => a.h === S.indicazioni).length >= 3, 'indicazioni o scheda Maps mancanti');
+    verifica(maps.filter((a) => a.h === S.indicazioni).length === 4 && maps.every((a) => a.h === S.indicazioni || a.h === S.maps), `link a Maps: ${maps.map((a) => a.h)}`);
     const dest = new URL(S.indicazioni).searchParams.get('destination');
     verifica(/JRWM/.test(dest) && /140\/17/.test(dest), `destinazione ${dest}`);
-    return `destinazione: ${dest}`;
+    return `4 link alle indicazioni (intestazione, apertura, barra, contatti) verso “${dest}”`;
   });
-  await r.prova('ordine su mobile: contatti prima della foto', async () => {
-    const [t, f] = await p.evaluate(() => ['.contatti__testo', '.contatti__foto'].map((s) => document.querySelector(s).getBoundingClientRect().top));
-    verifica(t < f, 'foto prima dei contatti');
-  });
-  await r.prova('indirizzo selezionabile e orari non inventati', async () => {
+  await r.prova('indirizzo completo selezionabile, orari non inventati', async () => {
     const d = await p.evaluate(() => {
       const a = document.querySelector('.contatti__indirizzo');
       const sel = getSelection();
       sel.selectAllChildren(a);
-      return { testo: sel.toString().trim(), orari: document.querySelector('.contatti__orari').textContent.trim() };
+      const testo = sel.toString().replace(/\s+/g, ' ').trim();
+      sel.removeAllRanges();
+      return { testo, orari: document.querySelector('.contatti__orari').textContent.trim(), selezione: getComputedStyle(a).userSelect };
     });
-    verifica(d.testo === 'Via Chemnitz, 140/17 · 59100 Prato (PO)', `selezione “${d.testo}”`);
-    verifica(d.orari === 'Per conoscere gli orari, chiamaci prima di partire.', d.orari);
+    verifica(d.testo.replace(' ,', ',') === INDIRIZZO || d.testo === INDIRIZZO.replace(', 59100', ' , 59100'), `selezione “${d.testo}”`);
+    verifica(d.orari === 'Per gli orari di oggi, chiamaci prima di partire.', d.orari);
     const html = await p.content();
-    verifica(!/aperto ora|chiuso ora|aperto adesso/i.test(html), 'stato aperto/chiuso presente');
+    verifica(!/aperto ora|chiuso ora|aperto adesso|parcheggio|ingresso libero/i.test(html), 'stato aperto/chiuso, parcheggio o accesso dichiarati');
+  });
+  await r.prova('“Copia indirizzo” copia via, CAP, città e provincia e lo conferma', async () => {
+    const prima = await p.$eval('[data-copia-esito]', (e) => e.textContent);
+    await p.click('[data-copia]');
+    await p.waitForTimeout(150);
+    const appunti = await p.evaluate(() => navigator.clipboard.readText());
+    const esito = await p.$eval('[data-copia-esito]', (e) => [e.textContent, e.getAttribute('aria-live')]);
+    verifica(prima === '' && appunti === INDIRIZZO, `appunti “${appunti}”`);
+    verifica(esito[0] === 'Indirizzo copiato.' && esito[1] === 'polite', JSON.stringify(esito));
+    return `“${appunti}”`;
   });
   await ctx.close();
+
+  const ctx2 = await nuovoContesto({ viewport: { width: 390, height: 844 } });
+  await ctx2.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('negato')) } });
+  });
+  const q = await ctx2.newPage();
+  await q.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await r.prova('se la copia non riesce: nessuna conferma, indirizzo selezionato', async () => {
+    await q.click('[data-copia]');
+    await q.waitForTimeout(150);
+    const d = await q.evaluate(() => ({ esito: document.querySelector('[data-copia-esito]').textContent, sel: getSelection().toString().replace(/\s+/g, ' ').trim() }));
+    verifica(d.esito === '' && d.sel.includes(S.via) && d.sel.includes('59100 Prato (PO)'), JSON.stringify(d));
+  });
+  await ctx2.close();
+}
+
+// ---------------------------------------------------------------- Attributi di conversione
+r.sezione('Attributi data-action e data-position (nessun tracciamento)');
+{
+  const ctx = await nuovoContesto({ viewport: { width: 390, height: 844 } });
+  const p = await ctx.newPage();
+  await p.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await r.prova('ogni link di conversione ha azione e posizione', async () => {
+    const l = await p.evaluate(() =>
+      Array.from(document.querySelectorAll('a[href^="tel:"], a[href^="mailto:"], a[href*="google.com/maps"], [data-copia]')).map((e) => ({
+        href: e.getAttribute('href') || 'copia',
+        a: e.dataset.action,
+        p: e.dataset.position,
+      })),
+    );
+    const senza = l.filter((x) => !x.a || !x.p);
+    verifica(!senza.length, `senza attributi: ${JSON.stringify(senza)}`);
+    const posizioni = (az) => l.filter((x) => x.a === az).map((x) => x.p).sort().join(',');
+    verifica(posizioni('indicazioni') === 'apertura,barra,contatti,testata', `indicazioni: ${posizioni('indicazioni')}`);
+    verifica(posizioni('chiamata') === 'apertura,barra,contatti,menu,showroom,testata', `chiamate: ${posizioni('chiamata')}`);
+    verifica(posizioni('copia-indirizzo') === 'contatti', `copia: ${posizioni('copia-indirizzo')}`);
+    verifica(l.filter((x) => x.a === 'indicazioni').every((x) => x.href === S.indicazioni), 'indicazioni verso destinazioni diverse');
+    return `${l.length} elementi: indicazioni ${posizioni('indicazioni')}; chiamate ${posizioni('chiamata')}`;
+  });
+  await ctx.close();
+  for (const [percorso, pos] of [['/vecchia-pagina/', '404']]) {
+    const c = await nuovoContesto({ viewport: { width: 390, height: 844 } });
+    const q = await c.newPage();
+    await q.goto(BASE + percorso, { waitUntil: 'networkidle' });
+    await r.prova(`azioni della pagina ${pos}`, async () => {
+      const l = await q.$$eval('main a[href^="tel:"], main a[href*="google.com/maps"]', (a) => a.map((e) => [e.dataset.action, e.dataset.position]));
+      verifica(l.length >= 2 && l.every(([a, pp]) => a && pp), JSON.stringify(l));
+    });
+    await c.close();
+  }
 }
 
 // ---------------------------------------------------------------- Pagine legali e 404
@@ -479,18 +899,21 @@ for (const [w, h] of [
         data: document.querySelector('.pagina__data time')?.textContent,
         dt: document.querySelector('.pagina__data time')?.getAttribute('datetime'),
         home: !!document.querySelector('.pagina__ritorno a[href="/"]'),
+        sezioni: Array.from(document.querySelectorAll('.pagina__ritorno a')).map((a) => a.getAttribute('href')),
         nav: Array.from(document.querySelectorAll('.testata__nav a, .menu__pannello a')).map((a) => a.getAttribute('href')),
-        piede: !!document.querySelector('footer .piede__legale'),
+        logo: document.querySelector('.testata__logo').getAttribute('href'),
+        piede: Array.from(document.querySelectorAll('.piede__legale a')).map((a) => a.getAttribute('href')),
         larghezza: document.querySelector('.testo-lungo').getBoundingClientRect().width,
-        overflow: document.documentElement.scrollWidth - innerWidth,
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        colori: controllaColori(),
       }));
       verifica(d.h1.length === 1 && d.h1[0] === titolo, `h1 ${d.h1}`);
       verifica(d.dt && !Number.isNaN(Date.parse(d.dt)) && d.data, 'data di aggiornamento mancante');
-      verifica(d.home && d.piede, 'ritorno alla home o footer mancanti');
-      verifica(d.nav.includes('/#showroom') && d.nav.includes('/#contatti'), `ancore interne ${d.nav}`);
-      verifica(d.larghezza <= 705, `testo largo ${d.larghezza} px`);
+      verifica(d.home && d.logo === '/' && ['/#lookbook', '/#showroom', '/#contatti'].every((x) => d.sezioni.includes(x) && d.nav.includes(x)), `ritorni ${d.sezioni} / ${d.nav}`);
+      verifica(d.piede.join() === '/privacy/,/cookie/,/note-legali/', `footer ${d.piede}`);
+      verifica(d.larghezza <= 737, `testo largo ${d.larghezza} px`);
       verifica(d.overflow <= 0, `scorrimento orizzontale di ${d.overflow} px`);
-      if (w === 1440 && SCHERMATE && percorso === '/privacy/') await p.screenshot({ path: `${RIS}/privacy-1440.png` });
+      verifica(!d.colori.length, d.colori.slice(0, 6).join('; '));
       return `aggiornata il ${d.data}`;
     });
   }
@@ -500,12 +923,13 @@ for (const [w, h] of [
     const d = await p.evaluate(() => ({
       h1: document.querySelector('h1')?.textContent.replace(/\s+/g, ' ').trim(),
       home: !!document.querySelector('.non-trovata a[href="/"]'),
-      ind: !!document.querySelector('.non-trovata a[href*="google.com/maps/dir"]'),
+      ind: document.querySelector('.non-trovata a[href*="google.com/maps/dir"]')?.getAttribute('href'),
       tel: !!document.querySelector('.non-trovata a[href^="tel:"]'),
-      overflow: document.documentElement.scrollWidth - innerWidth,
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      colori: controllaColori(),
     }));
-    verifica(d.h1 === 'Pagina non trovata.' && d.home && d.ind && d.tel && d.overflow <= 0, JSON.stringify(d));
-    if (w === 390 && SCHERMATE) await p.screenshot({ path: `${RIS}/404.png` });
+    verifica(d.h1 === 'Pagina non trovata.' && d.home && d.ind === S.indicazioni && d.tel && d.overflow <= 0, JSON.stringify(d));
+    verifica(!d.colori.length, d.colori.join('; '));
   });
   await ctx.close();
 }
@@ -519,19 +943,29 @@ for (const [w, h] of [
   const ctx = await nuovoContesto({ viewport: { width: w, height: h }, javaScriptEnabled: false });
   const p = await ctx.newPage();
   await p.goto(BASE + '/', { waitUntil: 'networkidle' });
-  await r.prova(`contenuto leggibile senza script a ${w}`, async () => {
+  await r.prova(`contenuto e azioni senza script a ${w}`, async () => {
     const d = await p.evaluate(() => ({
       h1: document.querySelector('h1').getBoundingClientRect().height > 0,
-      foto: Array.from(document.querySelectorAll('.lookbook__link')).map((a) => a.getAttribute('href')),
       sezioni: ['lookbook', 'showroom', 'contatti'].every((id) => document.getElementById(id)?.getBoundingClientRect().height > 100),
+      pulsanti: Array.from(document.querySelectorAll('.lookbook__link')).map((b) => b.disabled),
+      testi: Array.from(document.querySelectorAll('.lookbook__descrizione')).filter((e) => e.getClientRects().length).length,
+      originali: Array.from(document.querySelectorAll('a[href*="/media/"]')).length,
+      barra: !!document.querySelector('[data-barra]').getClientRects().length,
+      azioni: ['.apertura__azioni .pulsante', '.apertura__chiama', '.contatti__azioni .pulsante'].every((s) => document.querySelector(s).getClientRects().length),
     }));
-    verifica(d.h1 && d.sezioni, 'titolo o sezioni non visibili');
-    verifica(d.foto.length === 3 && d.foto.every((h) => /^\/media\/.+\.webp\?v=/.test(h)), `link alle foto: ${d.foto}`);
+    verifica(d.h1 && d.sezioni && d.azioni, 'titolo, sezioni o azioni non visibili');
+    verifica(d.pulsanti.length === 3 && d.pulsanti.every(Boolean) && d.testi === 3, `scatti: ${JSON.stringify(d)}`);
+    verifica(!d.originali && !d.barra, `link a file originali ${d.originali}, barra ${d.barra}`);
   });
   if (w < 768) {
-    await r.prova('menu funzionante senza script', async () => {
-      await p.click('.menu__pulsante');
-      verifica(await p.isVisible('.menu__pannello a[href="#lookbook"]'), 'menu non apribile');
+    await r.prova('menu utilizzabile senza script', async () => {
+      await p.click('.menu__senza-js');
+      await p.waitForTimeout(800);
+      verifica(await p.isVisible('.menu__pannello a[href="#showroom"]'), 'menu non apribile');
+      await p.click('.menu__pannello a[href="#showroom"]');
+      await p.waitForTimeout(200);
+      const d = await p.evaluate(() => ({ hash: location.hash, pannello: !!document.querySelector('.menu__pannello').getClientRects().length }));
+      verifica(d.hash === '#showroom' && !d.pannello, JSON.stringify(d));
     });
   }
   await ctx.close();
@@ -546,20 +980,10 @@ r.sezione('Movimento ridotto e ingrandimento al 200%');
   await r.prova('prefers-reduced-motion: nessuna transizione né scorrimento animato', async () => {
     const d = await p.evaluate(() => ({
       img: getComputedStyle(document.querySelector('.lookbook__cornice img')).transitionDuration,
+      freccia: getComputedStyle(document.querySelector('.freccia')).transitionDuration,
       scroll: getComputedStyle(document.documentElement).scrollBehavior,
     }));
-    verifica(parseFloat(d.img) <= 0.001 && d.scroll === 'auto', JSON.stringify(d));
-  });
-  await r.prova('ingrandimento della foto al passaggio ≤ 1,025', async () => {
-    const ctx2 = await nuovoContesto({ viewport: { width: 1440, height: 900 } });
-    const q = await ctx2.newPage();
-    await q.goto(BASE + '/#lookbook', { waitUntil: 'networkidle' });
-    await q.hover('.lookbook__voce:nth-child(1) .lookbook__cornice');
-    await q.waitForTimeout(900);
-    const m = await q.$eval('.lookbook__voce:nth-child(1) img', (e) => new DOMMatrix(getComputedStyle(e).transform).a);
-    await ctx2.close();
-    verifica(m > 1 && m <= 1.0251, `scala ${m}`);
-    return `scala ${m.toFixed(3)}`;
+    verifica(parseFloat(d.img) <= 0.001 && parseFloat(d.freccia) <= 0.001 && d.scroll === 'auto', JSON.stringify(d));
   });
   await ctx.close();
 }
@@ -569,139 +993,79 @@ for (const [w, h] of [
 ]) {
   const ctx = await nuovoContesto({ viewport: { width: w, height: h }, deviceScaleFactor: 2 });
   const p = await ctx.newPage();
-  for (const percorso of ['/', '/privacy/', '/note-legali/']) {
+  for (const percorso of ['/', '/privacy/', '/cookie/', '/note-legali/', '/pagina-inesistente/']) {
     await r.prova(`200% (finestra ${w * 2}×${h * 2}) ${percorso}: nessun taglio orizzontale`, async () => {
       await p.goto(BASE + percorso, { waitUntil: 'networkidle' });
-      const d = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      const d = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       verifica(d <= 0, `scorrimento orizzontale di ${d} px`);
     });
   }
-  await r.prova(`200% (${w * 2} px): azioni raggiungibili e menu utilizzabile`, async () => {
+  await r.prova(`200% (${w * 2} px): menu e azioni raggiungibili, zoom non bloccato`, async () => {
     await p.goto(BASE + '/', { waitUntil: 'networkidle' });
-    const visibile = await p.isVisible('.menu__pulsante');
-    if (visibile) {
+    const vp = await p.$eval('meta[name="viewport"]', (m) => m.content);
+    verifica(!/user-scalable\s*=\s*no|maximum-scale\s*=\s*1(\.0)?\b/.test(vp), `viewport ${vp}`);
+    if (await p.isVisible('.menu__pulsante')) {
       await p.click('.menu__pulsante');
       verifica(await p.isVisible('.menu__pannello a[href="#contatti"]'), 'menu non apribile');
+      await p.keyboard.press('Escape');
     }
-    await p.locator('.apertura .pulsante').scrollIntoViewIfNeeded();
-    verifica(await p.isVisible('.apertura .pulsante'), 'pulsante indicazioni non visibile');
+    for (const s of ['.apertura__azioni .pulsante', '.apertura__chiama']) {
+      await p.locator(s).scrollIntoViewIfNeeded();
+      verifica(await p.isVisible(s), `${s} non visibile`);
+    }
   });
   await ctx.close();
 }
 
 // ---------------------------------------------------------------- Contrasto
-r.sezione('Contrasto');
-{
-  const ctx = await nuovoContesto({ viewport: { width: 1440, height: 900 } });
-  const p = await ctx.newPage();
-  await p.goto(BASE + '/', { waitUntil: 'networkidle' });
-  await caricaTutto(p);
-  await r.prova('testi su fondi pieni (WCAG AA)', async () => {
-    const coppie = await p.evaluate(() => {
+r.sezione('Contrasto (WCAG AA)');
+for (const [w, h] of [
+  [1440, 900],
+  [390, 844],
+]) {
+  await r.prova(`ogni testo visibile a ${w} contro il proprio fondo`, async () => {
+    const ctx = await nuovoContesto({ viewport: { width: w, height: h } });
+    const p = await ctx.newPage();
+    await p.goto(BASE + '/', { waitUntil: 'networkidle' });
+    const d = await p.evaluate(() => {
       const rgb = (s) => s.match(/[\d.]+/g).map(Number);
-      const lum = ([r, g, b]) => {
-        const f = (c) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-      };
-      const sfondo = (e) => {
-        for (; e; e = e.parentElement) {
-          const c = getComputedStyle(e).backgroundColor;
-          const v = rgb(c);
-          if (v.length < 4 || v[3] > 0.9) return v.slice(0, 3);
-        }
-        return [251, 248, 243];
-      };
-      const sel = ['.occhiello', '.titolo-sezione', '.titolo-sezione em', '.lookbook__intro', '.lookbook__numero', '.didascalia-ia', '.showroom__paragrafo', '.link-sottolineato', '.contatti__orari', '.pulsante--vino', '.piede p', '.piede__titolo', '.piede__link', '.piede__fondo p', '.nota-revisione__testo', '.avviso-anteprima__testo', '.testata__arrivo', '.link-nav'];
-      return sel.flatMap((s) =>
-        Array.from(document.querySelectorAll(s)).filter((e) => !e.closest('.apertura')).slice(0, 2).map((e) => {
-          const c = getComputedStyle(e);
-          const L1 = lum(rgb(c.color));
-          const L2 = lum(sfondo(e));
-          const ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
-          const grande = parseFloat(c.fontSize) >= 24;
-          return { s, ratio: +ratio.toFixed(2), minimo: grande ? 3 : 4.5 };
-        }),
-      );
-    });
-    const ko = coppie.filter((c) => c.ratio < c.minimo);
-    verifica(!ko.length, ko.map((c) => `${c.s} ${c.ratio}:1`).join(', '));
-    return `minimo ${Math.min(...coppie.map((c) => c.ratio))}:1 su ${coppie.length} elementi`;
-  });
-  for (const [w, h] of [
-    [1440, 900],
-    [390, 844],
-    [320, 568],
-  ]) {
-    await r.prova(`testo chiaro sulla foto di apertura a ${w}`, async () => {
-      await p.setViewportSize({ width: w, height: h });
-      await p.evaluate(() => scrollTo(0, 0));
-      const aree = await p.evaluate(() =>
-        ['.apertura__titolo', '.apertura__testo', '.apertura .occhiello', '.apertura .link-sottolineato', '.apertura__didascalia', '.apertura__lookbook']
-          .map((s) => document.querySelector(s))
-          .filter((e) => e && e.offsetParent !== null)
-          .map((e) => {
-            // Area occupata dal testo, non dal blocco intero.
-            const q = rettangoliTesto(e);
-            const b = {
-              left: Math.min(...q.map((r) => r.left)),
-              top: Math.min(...q.map((r) => r.top)),
-              right: Math.max(...q.map((r) => r.right)),
-              bottom: Math.max(...q.map((r) => r.bottom)),
-            };
-            const c = getComputedStyle(e);
-            const x = Math.max(0, b.left);
-            const y = Math.max(0, b.top);
-            return {
-              s: e.className.split(' ')[0],
-              x, y,
-              w: Math.min(b.right, innerWidth) - x,
-              h: Math.min(b.bottom, innerHeight) - y,
-              px: parseFloat(c.fontSize),
-              grassetto: parseInt(c.fontWeight, 10) >= 700,
-              colore: c.color.match(/[\d.]+/g).map(Number),
-            };
-          })
-          .filter((a) => a.w > 2 && a.h > 2),
-      );
-      await p.addStyleTag({ content: '.apertura__contenuto *, .apertura__lookbook { visibility: hidden !important }' });
-      const buf = await p.screenshot();
-      await p.evaluate(() => document.querySelectorAll('style').forEach((s) => s.textContent.includes('visibility: hidden !important') && s.remove()));
-      const lumRgb = ([r0, g0, b0]) => {
+      const lum = ([r0, g0, b0]) => {
         const f = (c) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
         return 0.2126 * f(r0) + 0.7152 * f(g0) + 0.0722 * f(b0);
       };
-      const esiti = [];
-      for (const a of aree) {
-        const { data, info } = await sharp(buf)
-          .extract({ left: Math.round(a.x), top: Math.round(a.y), width: Math.max(1, Math.round(Math.min(a.w, w - a.x))), height: Math.max(1, Math.round(a.h)) })
-          .raw()
-          .toBuffer({ resolveWithObject: true });
-        const lum = [];
-        for (let i = 0; i < data.length; i += info.channels) {
-          const f = (c) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-          lum.push(0.2126 * f(data[i]) + 0.7152 * f(data[i + 1]) + 0.0722 * f(data[i + 2]));
+      const sfondo = (e) => {
+        for (; e; e = e.parentElement) {
+          if (e.tagName === 'IMG') return null;
+          const v = rgb(getComputedStyle(e).backgroundColor);
+          if (v.length < 4 || v[3] > 0.9) return v.slice(0, 3);
         }
-        lum.sort((x, y) => x - y);
-        const p95 = lum[Math.floor(lum.length * 0.95)];
-        // Colore del testo con eventuale trasparenza composta sul fondo più chiaro.
-        const [cr, cg, cb, ca = 1] = a.colore;
-        const lumTesto = lumRgb([cr, cg, cb]) * ca + p95 * (1 - ca);
-        const ratio = (lumTesto + 0.05) / (p95 + 0.05);
-        const grande = a.px >= 24 || (a.px >= 18.66 && a.grassetto);
-        esiti.push({ s: a.s, ratio: +ratio.toFixed(2), minimo: grande ? 3 : 4.5 });
+        return [255, 255, 255];
+      };
+      const esiti = [];
+      for (const e of document.querySelectorAll('body *')) {
+        const testo = Array.from(e.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim());
+        if (!testo || !e.getClientRects().length || e.closest('.sr-only, [hidden], dialog:not([open])')) continue;
+        const c = getComputedStyle(e);
+        const fondo = sfondo(e);
+        if (!fondo) continue;
+        const L1 = lum(rgb(c.color));
+        const L2 = lum(fondo);
+        const ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+        esiti.push({ s: (e.className || e.tagName).toString().split(' ')[0], ratio, minimo: parseFloat(c.fontSize) >= 24 ? 3 : 4.5 });
       }
-      const ko = esiti.filter((e) => e.ratio < e.minimo);
-      verifica(!ko.length, ko.map((e) => `${e.s} ${e.ratio}:1`).join(', '));
-      return esiti.map((e) => `${e.s.replace('apertura__', '')} ${e.ratio}`).join(', ');
+      return esiti;
     });
-  }
-  await ctx.close();
+    await ctx.close();
+    const ko = d.filter((x) => x.ratio < x.minimo);
+    verifica(!ko.length, ko.map((x) => `${x.s} ${x.ratio.toFixed(2)}:1`).join(', '));
+    return `${d.length} testi, minimo ${Math.min(...d.map((x) => x.ratio)).toFixed(2)}:1`;
+  });
 }
 
 // ---------------------------------------------------------------- Misure di laboratorio
-r.sezione('Misure di laboratorio (non sono dati reali degli utenti)');
+r.sezione('Misure di laboratorio (obiettivi, non dati reali degli utenti)');
 async function misura(viewport, rallenta) {
-  const ctx = await nuovoContesto({ viewport });
+  const ctx = await nuovoContesto({ viewport, hasTouch: viewport.width < 768 });
   const p = await ctx.newPage();
   const cdp = await ctx.newCDPSession(p);
   if (rallenta) {
@@ -710,17 +1074,19 @@ async function misura(viewport, rallenta) {
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   }
   await p.addInitScript(() => {
-    window.__m = { lcp: 0, cls: 0, inp: 0 };
-    new PerformanceObserver((l) => l.getEntries().forEach((e) => (window.__m.lcp = e.startTime))).observe({ type: 'largest-contentful-paint', buffered: true });
+    window.__m = { lcp: 0, lcpEl: '', cls: 0, inp: 0 };
+    new PerformanceObserver((l) => l.getEntries().forEach((e) => { window.__m.lcp = e.startTime; window.__m.lcpEl = e.element?.className || e.element?.tagName || ''; })).observe({ type: 'largest-contentful-paint', buffered: true });
     new PerformanceObserver((l) => l.getEntries().forEach((e) => !e.hadRecentInput && (window.__m.cls += e.value))).observe({ type: 'layout-shift', buffered: true });
     new PerformanceObserver((l) => l.getEntries().forEach((e) => (window.__m.inp = Math.max(window.__m.inp, e.duration)))).observe({ type: 'event', buffered: true, durationThreshold: 16 });
   });
   await p.goto(BASE + '/', { waitUntil: 'load' });
   await p.waitForTimeout(rallenta ? 2500 : 800);
-  // Interazioni tipiche: apertura menu (mobile) e del dialog.
   if (viewport.width < 768) {
     await p.click('.menu__pulsante');
     await p.keyboard.press('Escape');
+    // Scorrimento fino alla comparsa della barra (spostamenti sotto controllo).
+    await p.evaluate(() => scrollTo(0, document.querySelector('#lookbook').offsetTop + 200));
+    await p.waitForTimeout(400);
   }
   await p.locator('.lookbook__voce:nth-child(1) .lookbook__link').scrollIntoViewIfNeeded();
   await p.waitForTimeout(300);
@@ -744,7 +1110,7 @@ for (const [nome, vp, lento] of [
     verifica(m.cls <= 0.1, `CLS ${m.cls.toFixed(3)} oltre 0,1`);
     verifica(m.lcp <= 2500, `LCP ${Math.round(m.lcp)} ms oltre 2,5 s`);
     verifica(m.inp <= 200, `interazione più lenta ${Math.round(m.inp)} ms oltre 200 ms`);
-    return `LCP ${Math.round(m.lcp)} ms, CLS ${m.cls.toFixed(3)}, interazione più lenta ${Math.round(m.inp)} ms`;
+    return `LCP ${Math.round(m.lcp)} ms (${m.lcpEl}), CLS ${m.cls.toFixed(3)}, interazione più lenta ${Math.round(m.inp)} ms`;
   });
 }
 
@@ -763,6 +1129,8 @@ await r.prova('nessun cookie né dato salvato nel browser', async () => {
   await p.goto(BASE + '/', { waitUntil: 'networkidle' });
   await p.click('.menu__pulsante');
   await p.keyboard.press('Escape');
+  await p.click('.lookbook__voce:nth-child(1) .lookbook__link');
+  await p.keyboard.press('Escape');
   const d = await p.evaluate(async () => ({ l: localStorage.length, s: sessionStorage.length, i: (await indexedDB.databases()).length, c: document.cookie }));
   const cookie = await ctx.cookies();
   await ctx.close();
@@ -772,35 +1140,42 @@ await r.prova('nessun cookie né dato salvato nel browser', async () => {
 // ---------------------------------------------------------------- Schermate da consegnare
 if (SCHERMATE) {
   r.sezione('Schermate per la revisione');
-  const salva = async (nome, viewport, dsf, url = '/', pre = null) => {
-    const ctx = await nuovoContesto({ viewport, deviceScaleFactor: dsf });
+  // Movimento ridotto: nessuna transizione catturata a metà.
+  const salva = async (nome, viewport, dsf, url = '/', pre = null, intera = !pre) => {
+    const mobile = viewport.width < 768;
+    const ctx = await nuovoContesto({ viewport, deviceScaleFactor: dsf, reducedMotion: 'reduce', hasTouch: mobile, isMobile: mobile });
     const p = await ctx.newPage();
     await p.goto(BASE + url, { waitUntil: 'networkidle' });
     await caricaTutto(p);
     if (pre) await pre(p);
-    const png = await p.screenshot({ fullPage: !pre });
-    await sharp(png).jpeg({ quality: 78, mozjpeg: true }).toFile(`docs/schermate/${nome}.jpg`);
+    const png = await p.screenshot({ fullPage: intera });
+    await sharp(png).jpeg({ quality: 80, mozjpeg: true }).toFile(`docs/schermate/${nome}.jpg`);
     await ctx.close();
   };
-  await r.prova('desktop e mobile', async () => {
-    await salva('home-desktop-1440', { width: 1440, height: 900 }, 2);
-    await salva('home-mobile-390', { width: 390, height: 844 }, 2);
-    await salva('home-tablet-768', { width: 768, height: 1024 }, 1);
-    await salva('home-320', { width: 320, height: 568 }, 2);
-    await salva('privacy-desktop-1440', { width: 1440, height: 900 }, 1, '/privacy/');
-    await salva('dialog-mobile-390', { width: 390, height: 844 }, 2, '/', async (p) => {
+  await r.prova('mobile, poi desktop', async () => {
+    await salva('01-mobile-390-primo-schermo', { width: 390, height: 844 }, 2, '/', async () => {});
+    await salva('02-mobile-390-pagina-intera', { width: 390, height: 844 }, 2);
+    await salva('03-mobile-390-menu', { width: 390, height: 844 }, 2, '/', async (p) => p.click('.menu__pulsante'));
+    await salva('04-mobile-390-barra', { width: 390, height: 844 }, 2, '/', async (p) => {
+      await p.evaluate(() => scrollTo(0, document.querySelector('#lookbook').offsetTop - 40));
+      await p.waitForTimeout(400);
+    });
+    await salva('05-mobile-390-ingrandimento', { width: 390, height: 844 }, 2, '/', async (p) => {
       await p.click('.lookbook__voce:nth-child(2) .lookbook__link');
       await p.waitForFunction(() => document.querySelector('[data-immagine]').complete);
     });
-    await salva('dialog-desktop-1440', { width: 1440, height: 900 }, 1, '/', async (p) => {
-      await p.click('.lookbook__voce:nth-child(3) .lookbook__link');
+    await salva('06-mobile-320-primo-schermo', { width: 320, height: 568 }, 2, '/', async () => {});
+    await salva('07-mobile-375-primo-schermo', { width: 375, height: 667 }, 2, '/', async () => {});
+    await salva('08-desktop-1440-primo-schermo', { width: 1440, height: 900 }, 2, '/', async () => {});
+    await salva('09-desktop-1440-pagina-intera', { width: 1440, height: 900 }, 2);
+    await salva('10-desktop-1440-ingrandimento', { width: 1440, height: 900 }, 2, '/', async (p) => {
+      await p.click('.lookbook__voce:nth-child(1) .lookbook__link');
       await p.waitForFunction(() => document.querySelector('[data-immagine]').complete);
     });
-    await salva('menu-mobile-390', { width: 390, height: 844 }, 2, '/', async (p) => {
-      await p.evaluate(() => scrollTo(0, 0));
-      await p.click('.menu__pulsante');
-    });
-    await salva('404-mobile-390', { width: 390, height: 844 }, 2, '/pagina-che-non-esiste/', async () => {});
+    await salva('11-tablet-768', { width: 768, height: 1024 }, 2, '/', async () => {});
+    await salva('12-desktop-1024', { width: 1024, height: 768 }, 2, '/', async () => {});
+    await salva('13-privacy-1440', { width: 1440, height: 900 }, 1, '/privacy/');
+    await salva('14-404-390', { width: 390, height: 844 }, 2, '/pagina-che-non-esiste/');
   });
 }
 

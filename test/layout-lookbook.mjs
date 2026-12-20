@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Lookbook con un numero qualsiasi di foto: costruisce il sito con manifest
 // temporanei da 1, 2, 4 e 7 scatti (riusando i file esistenti) e controlla
-// numerazione, ordine, proporzioni 4:5, righe senza celle vuote e dialog.
+// ordine, testo introduttivo, proporzioni 4:5, didascalie con +, righe senza
+// celle vuote, bianco e nero e numerazione nell'ingrandimento.
 // Non modifica dati/media.json: i manifest e le build vanno in test-risultati/.
 //
 // Uso: npm run test:layout   (aggiungi --schermate per salvare le immagini)
@@ -65,27 +66,36 @@ for (const n of QUANTI) {
     await p.waitForLoadState('networkidle');
     await p.waitForFunction(() => Array.from(document.querySelectorAll('.lookbook__voce img')).every((i) => i.complete));
 
-    await r.prova(`${w}px: numerazione, ordine, 4:5 e nessuna cella vuota`, async () => {
+    await r.prova(`${w}px: ordine, 4:5, didascalie e nessuna cella vuota`, async () => {
       const d = await p.evaluate(() => {
         const g = document.querySelector('.lookbook__griglia').getBoundingClientRect();
         const voci = Array.from(document.querySelectorAll('.lookbook__voce')).map((li) => {
           const b = li.getBoundingClientRect();
           const c = li.querySelector('.lookbook__cornice').getBoundingClientRect();
           return {
-            num: li.querySelector('.lookbook__numero').textContent,
-            nome: li.querySelector('.lookbook__nome').textContent,
+            nome: li.querySelector('.lookbook__nome')?.textContent,
+            piu: !!li.querySelector('.lookbook__piu')?.getClientRects().length,
+            filtro: getComputedStyle(li.querySelector('img')).filter,
             l: b.left, r: b.right, t: Math.round(b.top), w: b.width,
             rapporto: c.width / c.height,
             img: li.querySelector('img').complete && li.querySelector('img').naturalWidth > 0,
           };
         });
-        return { g: { l: g.left, r: g.right, w: g.width }, voci, overflow: document.documentElement.scrollWidth - innerWidth };
+        return {
+          g: { l: g.left, r: g.right, w: g.width },
+          voci,
+          intro: document.querySelector('.lookbook__intro').textContent,
+          nota: document.querySelector('.lookbook__nota')?.textContent,
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
       });
       const N = d.voci.length;
       verifica(N === n, `${N} voci invece di ${n}`);
+      verifica(n === 3 ? d.intro.startsWith('Tre dettagli') : d.intro.startsWith('I dettagli da osservare'), `introduzione “${d.intro}”`);
+      verifica(n === 1 ? /^Immagine illustrativa/.test(d.nota) : /^Immagini illustrative/.test(d.nota), `nota IA “${d.nota}”`);
       d.voci.forEach((v, i) => {
-        const atteso = String(i + 1).padStart(2, '0');
-        verifica(v.num === atteso && v.nome === `Prova ${i + 1}`, `posizione ${i + 1}: ${v.num} ${v.nome}`);
+        verifica(v.nome === `Prova ${i + 1}` && v.piu, `posizione ${i + 1}: ${v.nome}, + ${v.piu}`);
+        verifica(v.filtro === 'grayscale(1)', `${v.nome}: filtro ${v.filtro}`);
         verifica(Math.abs(v.rapporto - 0.8) < 0.01, `${v.nome}: proporzioni ${v.rapporto.toFixed(3)}`);
         verifica(v.img, `${v.nome}: immagine non caricata`);
       });
@@ -113,17 +123,18 @@ for (const n of QUANTI) {
           const dl = document.querySelector('[data-lightbox]');
           return {
             open: dl.open,
+            numero: dl.querySelector('[data-numero]').textContent,
             cont: dl.querySelector('.lightbox__contatore').textContent.replace(/\s+/g, ' ').trim(),
             nav: !dl.querySelector('[data-successiva]').hidden,
           };
         });
         const nn = String(n).padStart(2, '0');
-        verifica(d.open && d.cont === `${nn} / ${nn}`, `contatore ${d.cont}`);
+        verifica(d.open && d.cont === `${nn} / ${nn}` && d.numero === nn, `contatore ${d.cont}, numero ${d.numero}`);
         verifica(d.nav === n > 1, n > 1 ? 'pulsanti di navigazione nascosti' : 'pulsanti visibili con una sola foto');
         await p.keyboard.press('Escape');
       });
       if (SCHERMATE) {
-        await p.evaluate(() => document.getElementById('lookbook').scrollIntoView());
+        await p.evaluate(() => { document.activeElement?.blur(); document.getElementById('lookbook').scrollIntoView(); });
         await p.locator('#lookbook').screenshot({ path: `${RIS}/lookbook-${n}-${w}.png` });
       }
     }

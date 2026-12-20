@@ -83,8 +83,8 @@ const STRATO = () => {
       ridisegna: () => disegna(),
       clic(cx, cy) {
         const c = cerchio(cx, cy, 34);
-        c.style.background = 'rgb(83 24 39 / .18)';
-        c.style.borderColor = 'rgb(83 24 39 / .6)';
+        c.style.background = 'rgb(0 0 0 / .14)';
+        c.style.borderColor = 'rgb(0 0 0 / .55)';
         c.animate([{ transform: 'scale(.4)', opacity: 1 }, { transform: 'scale(1.25)', opacity: 0 }], { duration: 520, easing: 'ease-out' }).onfinish = () => c.remove();
         cursore.animate([{ scale: '1' }, { scale: '.86' }, { scale: '1' }], { duration: 220 });
       },
@@ -171,16 +171,16 @@ function cartello(tipo, formato, telefono) {
   return `<!doctype html><html lang="it"><head><meta charset="utf-8"><style>
     @font-face { font-family: "Bodoni Moda"; src: url(${datiFont('BodoniModa_400Regular.woff2')}) format("woff2"); }
     @font-face { font-family: "DM Sans"; src: url(${datiFont('DMSans_400Regular.woff2')}) format("woff2"); }
-    html, body { margin: 0; height: 100%; background: #fbf8f3; color: #221f1c; }
+    html, body { margin: 0; height: 100%; background: #ffffff; color: #000000; }
     body { display: grid; place-items: center; font-family: "DM Sans", Arial, sans-serif; text-align: center; }
     main { padding: 0 ${t ? 28 : 80}px; }
     .logo svg { width: ${t ? 236 : 280}px; height: auto; display: block; margin: 0 auto ${t ? 40 : 48}px; }
-    .et { font-size: ${t ? 12.5 : 13}px; letter-spacing: .2em; text-transform: uppercase; color: #531827; margin: 0 0 ${t ? 18 : 22}px; }
+    .et { font-size: ${t ? 12.5 : 13}px; letter-spacing: .2em; text-transform: uppercase; color: #484848; margin: 0 0 ${t ? 18 : 22}px; }
     h1 { font-family: "Bodoni Moda", Georgia, serif; font-weight: 400; font-size: ${t ? 56 : 72}px; line-height: 1; margin: 0 0 ${t ? 18 : 22}px; letter-spacing: -.01em; }
     h2 { font-family: "Bodoni Moda", Georgia, serif; font-weight: 400; font-size: ${t ? 36 : 44}px; line-height: 1.15; margin: 0 0 ${t ? 22 : 26}px; }
-    .sotto { font-size: ${t ? 19 : 19}px; color: #5e534c; margin: 0; }
-    .nota { font-size: ${t ? 16.5 : 17}px; line-height: 1.55; color: #5e534c; margin: 0; }
-    .linea { width: 48px; height: 1px; background: #531827; margin: ${t ? 30 : 36}px auto 0; }
+    .sotto { font-size: ${t ? 19 : 19}px; color: #484848; margin: 0; }
+    .nota { font-size: ${t ? 16.5 : 17}px; line-height: 1.55; color: #484848; margin: 0; }
+    .linea { width: 48px; height: 1px; background: #000000; margin: ${t ? 30 : 36}px auto 0; }
   </style></head><body><main><div class="logo">${logo}</div>${corpo}<div class="linea"></div></main></body></html>`;
 }
 
@@ -371,7 +371,7 @@ async function registra(browser, base, chiave) {
     await page.evaluate(async () => {
       const urls = new Set();
       document.querySelectorAll('img').forEach((i) => { i.loading = 'eager'; });
-      document.querySelectorAll('[data-voce]').forEach((v) => urls.add(v.href));
+      document.querySelectorAll('[data-voce]').forEach((v) => urls.add(new URL(v.dataset.src, location.href).href));
       await Promise.all([...urls].map((u) => new Promise((ok) => { const i = new Image(); i.onload = i.onerror = ok; i.src = u; })));
       await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
     });
@@ -404,9 +404,9 @@ async function registra(browser, base, chiave) {
       '-f', 'concat', '-safe', '0', '-i', lista,
       '-loop', '1', '-framerate', '30', '-t', String(C), '-i', path.join(cartella, 'chiusura.jpg'),
       '-filter_complex',
-      `[0]${norm},fade=t=in:st=0:d=${D}:color=0xfbf8f3,fade=t=out:st=${A - D}:d=${D}:color=0xfbf8f3[a];` +
-        `[1]fps=30,${norm},fade=t=in:st=0:d=${D}:color=0xfbf8f3,fade=t=out:st=${(durata - D).toFixed(3)}:d=${D}:color=0xfbf8f3[b];` +
-        `[2]${norm},fade=t=in:st=0:d=${D}:color=0xfbf8f3[c];[a][b][c]concat=n=3:v=1:a=0[v]`,
+      `[0]${norm},fade=t=in:st=0:d=${D}:color=0xffffff,fade=t=out:st=${A - D}:d=${D}:color=0xffffff[a];` +
+        `[1]fps=30,${norm},fade=t=in:st=0:d=${D}:color=0xffffff,fade=t=out:st=${(durata - D).toFixed(3)}:d=${D}:color=0xffffff[b];` +
+        `[2]${norm},fade=t=in:st=0:d=${D}:color=0xffffff[c];[a][b][c]concat=n=3:v=1:a=0[v]`,
       '-map', '[v]', '-c:v', 'libx264', '-preset', 'slow', '-crf', telefono ? '21' : '20', '-profile:v', 'high',
       '-pix_fmt', 'yuv420p', '-r', '30', '-movflags', '+faststart', out,
     ]);

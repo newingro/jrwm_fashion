@@ -152,6 +152,63 @@ for (const f of testuali) {
 }
 ok.push(`${testuali.length} file di testo controllati, ${titoli.size} pagine HTML`);
 
+// 3b. Palette in bianco e nero: nei fogli di stile, negli stili in linea, negli SVG
+// e nel theme-color compaiono solo #fff, #000, #484848, #d7d7d7 (o trasparente).
+// Niente sfumature, ombre, angoli arrotondati né filtri diversi dal bianco e nero.
+const PALETTE = new Set(['#ffffff', '#000000', '#484848', '#d7d7d7']);
+const esadecimale = (h) => {
+  let x = h.slice(1).toLowerCase();
+  if (x.length === 3 || x.length === 4) x = [...x].map((c) => c + c).join('');
+  return { colore: `#${x.slice(0, 6)}`, alfa: x.length === 8 ? parseInt(x.slice(6), 16) / 255 : 1 };
+};
+const daRgb = (v) => {
+  const n = v.match(/[\d.]+%?/g).map((c) => (c.endsWith('%') ? parseFloat(c) / 100 : parseFloat(c)));
+  const [r0, g0, b0, a = 1] = n;
+  return { colore: '#' + [r0, g0, b0].map((c) => Math.round(c).toString(16).padStart(2, '0')).join(''), alfa: a };
+};
+const NOMI = /(?<![\w-])(red|blue|green|yellow|orange|purple|pink|brown|gr[ae]y|silver|navy|teal|maroon|olive|lime|aqua|fuchsia|beige|ivory|wheat|tan|gold|crimson|coral|salmon|khaki|indigo|violet)(?![\w-])/i;
+let regoleCss = 0;
+for (const f of testuali) {
+  const r = rel(f);
+  const t = readFileSync(f, 'utf8');
+  const blocchi = r.endsWith('.css') || r.endsWith('.svg')
+    ? [t]
+    : [...t.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>|\sstyle="([^"]*)"/gi)].map((m) => m[1] ?? m[2]);
+  if (r.endsWith('.html')) {
+    const tema = (t.match(/<meta name="theme-color" content="([^"]+)"/) || [])[1];
+    if (tema && !PALETTE.has(esadecimale(tema).colore)) errori.push(`${r}: theme-color fuori palette ${tema}`);
+  }
+  for (const b of blocchi) {
+    // I nomi dei font o degli url non contano: si tolgono prima di cercare i colori.
+    const css = b.replace(/url\([^)]*\)/g, 'url()').replace(/"[^"]*"|'[^']*'/g, '""');
+    regoleCss += (css.match(/[;{]/g) || []).length;
+    for (const m of css.matchAll(/#[0-9a-f]{3,8}\b/gi)) {
+      const { colore, alfa } = esadecimale(m[0]);
+      if (!PALETTE.has(colore) && alfa > 0) errori.push(`${r}: colore fuori palette ${m[0]}`);
+      else if (alfa > 0 && alfa < 1) errori.push(`${r}: trasparenza decorativa ${m[0]}`);
+    }
+    for (const m of css.matchAll(/rgba?\([^)]*\)/gi)) {
+      const { colore, alfa } = daRgb(m[0]);
+      if (alfa > 0 && !PALETTE.has(colore)) errori.push(`${r}: colore fuori palette ${m[0]}`);
+      else if (alfa > 0 && alfa < 1) errori.push(`${r}: trasparenza decorativa ${m[0]}`);
+    }
+    for (const [re, perche] of [
+      [/hsla?\(|hwb\(|lab\(|lch\(|oklab\(|oklch\(|color-mix\(|color\(/i, 'notazione di colore non controllabile'],
+      [/(linear|radial|conic)-gradient/i, 'sfumatura'],
+      [/(box|text)-shadow\s*:\s*(?!none)/i, 'ombra'],
+      [/border(-[a-z]+)?-radius\s*:\s*(?!0[;}\s]|0px)/i, 'angolo arrotondato'],
+      [/filter\s*:\s*(?!none|grayscale\((100%|1)?\))[^;}]+/i, 'filtro diverso dal bianco e nero'],
+      [/opacity\s*:\s*0?\.\d/i, 'trasparenza decorativa'],
+    ]) {
+      const m = css.match(re);
+      if (m) errori.push(`${r}: ${perche} (“${m[0].slice(0, 50)}”)`);
+    }
+    const nome = css.match(new RegExp(`(?:color|background|border|outline|fill|stroke)[a-z-]*\\s*:[^;}]*${NOMI.source}`, 'i'));
+    if (nome) errori.push(`${r}: colore con nome fuori palette (“${nome[0].slice(0, 50)}”)`);
+  }
+}
+ok.push(`palette in bianco e nero rispettata in ${regoleCss} regole e attributi di stile`);
+
 // 4. robots e sitemap coerenti con l'ambiente.
 const robots = existsSync(path.join(cartella, 'robots.txt')) ? readFileSync(path.join(cartella, 'robots.txt'), 'utf8') : '';
 if (modalita === 'rilascio') {

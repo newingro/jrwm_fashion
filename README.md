@@ -1,9 +1,15 @@
 # JRWM Fashion — nuovo sito
 
 Sito statico di JRWM Fashion, pronto moda donna all’ingrosso a Prato:
-home con apertura, lookbook, showroom e contatti, pagine privacy, cookie,
-note legali e 404. Astro + TypeScript, CSS nativo, poco JavaScript, nessun
-backend, nessun servizio esterno caricato prima di un clic.
+landing in bianco e nero (versione 2) con apertura, lookbook, showroom e
+dove siamo, pagine privacy, cookie, note legali e 404. Astro + TypeScript, CSS
+nativo, poco JavaScript, nessun backend, nessun servizio esterno caricato prima
+di un clic.
+
+Palette chiusa: fondo `#ffffff`, testo e pulsanti `#000000`, testo inverso
+`#ffffff`, testo secondario `#484848`, filetti `#d7d7d7`. Tutte le foto si vedono
+in bianco e nero (classe `jrwm-photo`). Caratteri locali in WOFF2: Bodoni Moda per i
+titoli, DM Sans per il resto.
 
 Questa è la **demo per la revisione del cliente**: immagini generate con IA,
 dati in attesa di conferma, pagine marcate `noindex`. Il rilascio pubblico
@@ -35,9 +41,11 @@ npm run build:demo
 npm run anteprima
 ```
 
-`build:demo` crea `dist/` e subito dopo controlla l’output (file vietati, immagini
+`build:demo` crea `dist/` e subito dopo controlla l’output: file vietati, immagini
 non ammesse, residui del vecchio sito, richieste esterne, link rotti, un H1 per
-pagina, `noindex`). `anteprima` serve `dist/` su <http://localhost:4321>.
+pagina, `noindex` e palette in bianco e nero (nessun colore fuori elenco, gradiente,
+ombra, angolo arrotondato o trasparenza decorativa). `anteprima` serve `dist/` su
+<http://localhost:4321>.
 
 La cartella `dist/` è statica: si può aprire con qualsiasi server di file statici.
 Non va pubblicata sul dominio: è la demo, non il sito definitivo.
@@ -51,7 +59,9 @@ Non va pubblicata sul dominio: è la demo, non il sito definitivo.
 | Rilascio | `JRWM_SITO=https://dominio-approvato npm run build:rilascio` | solo approvate; showroom e facciata solo foto reali | indicizzabile, `sitemap.xml` | vietate | `dist/` |
 
 La simulazione mostra come apparirebbe il sito pubblico con le sole immagini
-approvate: le sezioni senza foto restano composte, in versione solo testo.
+approvate: le sezioni senza foto restano composte, in versione solo testo. Senza
+foto approvate il lookbook e la sua voce di menu spariscono e le sezioni si
+rinumerano.
 
 Variabili d’ambiente: `JRWM_MODALITA` (`anteprima`, `simulazione`, `rilascio`),
 `JRWM_SITO` (dominio canonico in https, obbligatorio nel rilascio),
@@ -91,11 +101,12 @@ Dominio, DNS, caselle email e sito attuale non si toccano da questo progetto.
 | --- | --- |
 | Testi del sito | `src/testi/it.ts` |
 | Indirizzo, telefono, email, link Maps, orari, dati societari, approvazioni | `dati/azienda.json` |
-| Foto, ordine, titoli, alt, approvazioni delle immagini | `dati/media.json` — guida in [`AGGIORNA_FOTO.md`](AGGIORNA_FOTO.md) |
+| Foto, ordine, titoli, descrizioni, alt, approvazioni delle immagini | `dati/media.json` — guida in [`AGGIORNA_FOTO.md`](AGGIORNA_FOTO.md) |
 | Dati per privacy e cookie (hosting, conservazione, basi giuridiche, date) | `dati/legale.json` |
 | Testi di privacy, cookie e note legali | `src/contenuti/it/` |
-| Logo e favicon (unico punto di sostituzione) | `src/config/marchio.ts` |
-| Colori e caratteri | `brand/palette.css` |
+| Logo nero su bianco, logo chiaro su nero e favicon (unico punto di sostituzione) | `src/config/marchio.ts` |
+| Colori, caratteri e classe `jrwm-photo` | `brand/palette.css` |
+| Impaginazione e stati (hover, focus, menu, barra, ingrandimento) | `src/styles/sito.css` |
 | Decisioni sulla migrazione dal sito attuale | `dati/migrazione.json`, [`docs/MIGRAZIONE.md`](docs/MIGRAZIONE.md) |
 
 Nei file di dati `null` significa «da fornire»: in demo compare una nota di
@@ -112,12 +123,12 @@ più contenere «bozza») e imposta l’approvazione `logo` dopo il riscontro sc
 | Comando | Cosa fa |
 | --- | --- |
 | `npm run check` | controllo di tipi e componenti |
-| `npm run verifica:media` | manifest foto: id, file, dimensioni, metadati, alt, approvazioni |
+| `npm run verifica:media` | manifest foto: id, file, dimensioni, metadati, alt, descrizioni, approvazioni, originale a colori o monocromatico |
 | `npm run verifica:output` | controlla una build già fatta (`-- dist-simulazione --modalita simulazione` per le altre) |
 | `npm test` | collaudo nel browser della build in `dist/` (aggiungi `-- --schermate` per aggiornare `docs/schermate/`) |
 | `npm run test:layout` | lookbook con 1, 2, 4 e 7 foto |
-| `npm run test:sostituzione` | sostituzione della copertina dall’originale alla build |
-| `npm run test:negativi` | verifica che i controlli si accorgano degli errori |
+| `npm run test:sostituzione` | sostituzione della copertina dall’originale alla build e regola di «Vedi a colori» |
+| `npm run test:negativi` | verifica che i controlli si accorgano degli errori (anche colori fuori palette) |
 | `npm run test:tutto` | build demo e tutte le prove |
 | `npm run video:demo` | dopo `build:demo`, due video muti della demo (telefono 1080×2338 e computer 1920×1080) in `test-risultati/video/`; serve ffmpeg |
 
@@ -141,8 +152,18 @@ docs/           collaudo, conferme necessarie, migrazione, schermate
 
 ## Note tecniche
 
-- Nessun cookie, nessuna archiviazione nel browser, nessun font o script esterno:
-  Google Maps si apre solo con un clic, in una nuova scheda.
+- Nessun cookie, nessuna archiviazione nel browser, nessun font o script esterno,
+  nessun tracciamento: Google Maps si apre solo con un clic, in una nuova scheda.
+  I link di conversione hanno `data-action` e `data-position` (per esempio
+  `indicazioni` / `apertura`), pronti per una misurazione futura ma oggi non letti
+  da nessuno script.
+- Su smartphone una barra bianca in basso («Indicazioni ↗» e «Chiama») compare solo
+  dopo aver superato i pulsanti dell’apertura. Sparisce quando questi tornano visibili,
+  quando si vedono i contatti e mentre sono aperti il menu, la tastiera o l’ingrandimento.
+  Senza JavaScript non compare e restano i link normali.
+- Le foto sorgente di lookbook, showroom e facciata sono a colori: il bianco e nero è
+  applicato dal sito. Senza JavaScript le foto del lookbook non sono link ai file, così
+  non si apre mai una versione a colori fuori dall’ingrandimento.
 - La copertina è l’unica immagine a priorità alta; le altre sono differite e, con
   gli script attivi, attendono la copertina per non rallentarla su reti lente.
 - Gli indirizzi delle immagini contengono un’impronta del file (`?v=…`): una foto

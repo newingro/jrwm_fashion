@@ -1,10 +1,9 @@
 ---
 import Base from '../layouts/Base.astro';
-import Occhiello from '../components/Occhiello.astro';
-import Titolo from '../components/Titolo.astro';
 import Freccia from '../components/Freccia.astro';
+import Icona from '../components/Icona.astro';
 import LinkEsterno from '../components/LinkEsterno.astro';
-import { azienda, sezioniPresenti, indirizzoBreve } from '../lib/sito';
+import { azienda, sezioniPresenti } from '../lib/sito';
 import { it as t } from '../testi/it';
 
 const n = t.nonTrovata;
@@ -12,20 +11,18 @@ const s = azienda.showroom;
 ---
 <Base titolo={t.seo.nonTrovata.titolo} descrizione={t.seo.nonTrovata.descrizione}>
   <section class="pagina contenitore non-trovata" aria-labelledby="pagina-titolo">
-    <Occhiello>{n.occhiello}</Occhiello>
-    <Titolo livello={1} id="pagina-titolo" class="pagina__titolo" riga={n.titolo.riga} corsivo={n.titolo.corsivo} />
-    <div class="testo-lungo">
-      <p class="pagina__data">{n.testo}</p>
-      <p>Showroom: {indirizzoBreve}.</p>
-    </div>
+    <p class="occhiello">{n.occhiello}</p>
+    <h1 id="pagina-titolo" class="pagina__titolo">{n.titolo.riga} <em>{n.titolo.corsivo}</em></h1>
+    <p class="non-trovata__testo">{n.testo}</p>
+    <p class="apertura__indirizzo"><Icona nome="luogo" /><span>{s.via}</span><span class="apertura__punto" aria-hidden="true">·</span><span>{s.cap} {s.citta} ({s.provincia})</span></p>
     <div class="non-trovata__azioni">
-      <a class="pulsante pulsante--vino link-freccia" href="/"><span>{n.home}</span><Freccia direzione="destra" /></a>
-      <LinkEsterno class="link-sottolineato link-freccia" href={s.indicazioni}>
-        <span class="sottolineato">{t.contatti.indicazioni}</span><Freccia />
+      <a class="pulsante pulsante--nero link-freccia" href="/"><span>{n.home}</span><Freccia direzione="destra" /></a>
+      <LinkEsterno class="link-sottolineato link-freccia" href={s.indicazioni} data-action="indicazioni" data-position="404">
+        <span>{n.maps}</span><Freccia />
       </LinkEsterno>
-      <a class="link-sottolineato" href={s.tel}><span class="sottolineato">{s.telefono}</span></a>
+      <a class="link-sottolineato" href={s.tel} data-action="chiamata" data-position="404">{s.telefono}</a>
     </div>
-    <ul class="non-trovata__sezioni" aria-label="Sezioni della home">
+    <ul class="non-trovata__sezioni" aria-label={t.legale.sezioni}>
       {sezioniPresenti.lookbook && <li><a class="link-nav" href="/#lookbook">{t.nav.lookbook}</a></li>}
       <li><a class="link-nav" href="/#showroom">{t.nav.showroom}</a></li>
       <li><a class="link-nav" href="/#contatti">{t.nav.contatti}</a></li>

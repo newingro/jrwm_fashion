@@ -6,12 +6,13 @@ operazioni è stata eseguita: dominio, DNS, caselle email e sito attuale non son
 stati toccati. Le decisioni vanno registrate in `dati/migrazione.json`; finché un
 campo è `null`, `npm run verifica:rilascio` blocca il rilascio.
 
-## Cosa si è potuto verificare (18 dicembre 2026, sola lettura)
+## Cosa si è potuto verificare (18 e 20 dicembre 2026, sola lettura)
 
 - `https://www.jrwmfashion.com/` risponde, ma presenta un certificato HTTPS
   **autofirmato e scaduto**: emesso per `jrwmfashion.com` da sé stesso, valido dal
   6 agosto 2019 al 5 agosto 2020. I browser mostrano un avviso di sicurezza prima
-  di aprire il sito.
+  di aprire il sito. Ricontrollato il 20 dicembre 2026 anche su `/en/`: stesso
+  certificato, connessione rifiutata dalla verifica.
 - Per questo le pagine non sono state lette: aggirare la verifica del certificato
   non è un controllo affidabile e non è stato fatto. **L’inventario delle vecchie
   rotte non è disponibile.**
@@ -78,9 +79,11 @@ fatto prima del passaggio.
 
 ### 5. Verifica delle indicazioni da telefono (`verificaIndicazioniTelefono`)
 
-Aprire «Apri indicazioni» e «Scheda Google Maps» da un iPhone e da un Android, con e
-senza l’app Google Maps installata, e confermare che portano all’ingresso corretto di
-Via Chemnitz 140/17. Annotare data, dispositivi ed esito.
+Aprire «Apri in Google Maps» (apertura e contatti), «Indicazioni ↗» (intestazione e
+barra in basso) da un iPhone e da un Android, con e senza l’app Google Maps
+installata, e confermare che portano all’ingresso corretto di Via Chemnitz 140/17.
+Tutti usano lo stesso link (`showroom.indicazioni` in `dati/azienda.json`).
+Annotare data, dispositivi ed esito.
 
 ## Sequenza consigliata per il passaggio
 

@@ -1,6 +1,7 @@
 // Testi del sito in italiano. Per una seconda lingua: duplica questo file
 // (es. en.ts), traduci i valori e crea le pagine corrispondenti in src/pages/en/.
 // Recapiti e dati societari NON stanno qui: arrivano da dati/azienda.json.
+// Titoli e testi delle foto NON stanno qui: arrivano dal manifest dati/media.json.
 
 export const it = {
   lingua: 'it',
@@ -12,10 +13,13 @@ export const it = {
     etichetta: 'Navigazione principale',
     lookbook: 'Lookbook',
     showroom: 'Showroom',
-    contatti: 'Contatti',
-    comeArrivare: 'Come arrivare',
+    contatti: 'Dove siamo',
+    indicazioni: 'Indicazioni',
+    chiama: 'Chiama lo showroom',
     menu: 'Menu',
-    home: 'JRWM Fashion, pagina iniziale',
+    apriMenu: 'Apri il menu',
+    home: 'JRWM Fashion, inizio pagina',
+    homeInterna: 'JRWM Fashion, torna alla home',
   },
 
   seo: {
@@ -43,47 +47,58 @@ export const it = {
   },
 
   apertura: {
-    occhiello: ['JRWM Fashion', 'Prato'],
-    titolo: { riga: 'Pronto moda', corsivo: 'donna.' },
-    testo: 'Abbigliamento all’ingrosso per boutique e rivenditori. Scopri i capi dal vivo a Prato.',
-    indicazioni: 'Apri indicazioni',
-    chiama: 'Chiama ora',
-    lookbook: 'Lookbook',
+    occhiello: ['Ingrosso', 'Per boutique e rivenditori'],
+    titolo: { riga: 'Pronto moda', prima: 'donna', corsivo: 'a Prato.' },
+    testo: 'Scegli i capi per il tuo negozio direttamente in showroom. Accosta i colori, senti i tessuti e guarda come cadono.',
+    maps: 'Apri in Google Maps',
+    mapsBreve: 'Indicazioni',
+    chiama: 'Chiama lo showroom',
+    chiamaBreve: 'Chiama',
+    indirizzo: 'Indirizzo dello showroom',
+  },
+
+  barra: {
+    etichetta: 'Azioni rapide',
+    indicazioni: 'Indicazioni',
+    chiama: 'Chiama',
   },
 
   lookbook: {
     occhiello: 'Lookbook',
-    titolo: { riga: 'La', corsivo: 'selezione.' },
-    testo: 'Un primo sguardo a linee, volumi e colori. Per conoscere i modelli disponibili, chiamaci prima della visita.',
-    ingrandisci: 'ingrandisci',
+    titolo: { riga: 'La scelta,', corsivo: 'da vicino.' },
+    /** Con esattamente tre foto si usa la prima frase, altrimenti la seconda. */
+    testoTre: 'Tre dettagli da osservare quando scegli un capo per il tuo negozio.',
+    testo: 'I dettagli da osservare quando scegli un capo per il tuo negozio.',
+    apri: 'apri foto e dettaglio',
   },
 
   showroom: {
-    occhiello: 'Lo showroom',
-    titolo: { riga: 'Da vedere', corsivo: 'da vicino.' },
+    occhiello: 'Showroom',
+    titolo: { riga: 'Una foto non', corsivo: 'basta.' },
     testo:
-      'Come cade un abito, quanto pesa una maglia, quali colori funzionano insieme. In showroom puoi confrontare i capi e scegliere quelli che fanno per il tuo negozio.',
+      'Quanto pesa una maglia? Come si muove un abito? Vieni a confrontare i modelli dal vivo. Se cerchi un capo preciso, chiamaci prima di partire.',
     chiama: 'Chiama lo showroom',
   },
 
   contatti: {
     occhiello: 'Dove siamo',
-    titolo: { riga: 'Vieni a', corsivo: 'Prato.' },
-    indirizzo: 'Indirizzo',
+    titolo: { riga: 'Vieni a', corsivo: 'trovarci.' },
+    orari: 'Orari',
+    orariAssenti: 'Per gli orari di oggi, chiamaci prima di partire.',
+    maps: 'Apri in Google Maps',
+    copia: 'Copia indirizzo',
+    copiato: 'Indirizzo copiato.',
     telefono: 'Telefono',
     email: 'Email',
-    orari: 'Orari',
-    orariAssenti: 'Per conoscere gli orari, chiamaci prima di partire.',
-    indicazioni: 'Apri indicazioni',
-    scheda: 'Scheda Google Maps',
   },
 
   /** Didascalie obbligatorie per le immagini generate con IA, per ruolo. */
   didascalieIA: {
     hero: 'Immagine di apertura generata con IA.',
-    lookbook: 'Immagini IA illustrative dei capi.',
-    showroom: 'Interno illustrativo generato con IA.',
-    contatti: 'Ricostruzione della facciata con IA.',
+    lookbook: 'Immagini illustrative generate con IA.',
+    lookbookUna: 'Immagine illustrativa generata con IA.',
+    showroom: 'Interno immaginato, generato con IA.',
+    contatti: 'Facciata ricostruita con IA.',
   },
 
   lightbox: {
@@ -91,32 +106,36 @@ export const it = {
     chiudi: 'Chiudi',
     precedente: 'Precedente',
     successiva: 'Successiva',
+    dove: 'Vedi dove siamo',
+    colore: 'Vedi a colori',
+    biancoNero: 'Torna al bianco e nero',
     di: 'di',
   },
 
   footer: {
-    showroom: 'Showroom',
-    societa: 'Società',
-    informazioni: 'Informazioni',
+    etichetta: 'Informazioni legali',
     privacy: 'Privacy',
     cookie: 'Cookie',
     noteLegali: 'Note legali',
-    partitaIva: 'P. IVA e C.F.',
-    socioUnico: 'Società a socio unico',
-    inLiquidazione: 'Società in liquidazione',
-    direzione: 'Soggetta a direzione e coordinamento di',
-    rea: 'REA',
-    registro: 'Registro delle Imprese di',
-    numero: 'n.',
-    capitale: 'Capitale sociale versato',
-    sede: 'Sede legale',
-    pec: 'PEC',
+    partitaIva: 'P. IVA',
+    partitaIvaCf: 'P. IVA e C.F.',
+    codiceFiscale: 'C.F.',
   },
 
   legale: {
     aggiornamento: 'Ultimo aggiornamento',
     torna: 'Torna alla home',
+    sezioni: 'Sezioni della home',
     bozza: 'Bozza da rivedere con JRWM S.r.l.',
+    sede: 'Sede legale',
+    rea: 'REA',
+    registro: 'Registro delle Imprese di',
+    numero: 'n.',
+    capitale: 'Capitale sociale versato',
+    socioUnico: 'Società a socio unico',
+    inLiquidazione: 'Società in liquidazione',
+    direzione: 'Soggetta a direzione e coordinamento di',
+    pec: 'PEC',
   },
 
   nonTrovata: {
@@ -125,11 +144,14 @@ export const it = {
     testo:
       'L’indirizzo potrebbe essere cambiato con il nuovo sito. Dalla home trovi il lookbook, lo showroom e i contatti.',
     home: 'Torna alla home',
+    maps: 'Apri in Google Maps',
   },
 
   anteprima: {
     etichetta: 'Anteprima per la revisione',
+    etichettaBreve: 'Anteprima',
     breve: 'Immagini generate con IA, dati in attesa di conferma.',
+    brevissimo: 'Immagini IA',
     dettagli: 'Leggi la nota',
     titolo: 'Nota sull’anteprima',
     testo: [

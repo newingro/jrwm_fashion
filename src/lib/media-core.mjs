@@ -51,7 +51,11 @@ export function validaStruttura(voci) {
     else ordini.set(v.order, i + 1);
 
     if (typeof v.title !== 'string' || !v.title.trim()) errori.push(`${dove}: title mancante.`);
-    for (const k of ['title', 'alt']) {
+    if (v.description !== undefined && v.description !== null && (typeof v.description !== 'string' || !v.description.trim())) {
+      errori.push(`${dove}: description deve essere un testo oppure null.`);
+    }
+    if (v.section === 'lookbook' && !v.description) avvisi.push(`${dove}: manca description, il testo mostrato nell’ingrandimento.`);
+    for (const k of ['title', 'alt', 'description']) {
       if (typeof v[k] === 'string' && RE_SEGNAPOSTO.test(v[k])) errori.push(`${dove}: ${k} ancora da scrivere (“${v[k]}”).`);
     }
     if (typeof v.alt !== 'string' || v.alt.trim().length < 10) errori.push(`${dove}: alt mancante o troppo breve (descrivi l’immagine in una frase).`);

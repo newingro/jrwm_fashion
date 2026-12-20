@@ -6,6 +6,7 @@ import bodoniCorsivo from '../../brand/BodoniModa_400Regular_Italic.woff2?url';
 import dmSans from '../../brand/DMSans_400Regular.woff2?url';
 import Intestazione from '../components/Intestazione.astro';
 import Piede from '../components/Piede.astro';
+import Barra from '../components/Barra.astro';
 import { marchio } from '../config/marchio';
 import { ambiente, azienda, immagineSocial, immagini } from '../lib/sito';
 import { it as t } from '../testi/it';
@@ -38,7 +39,7 @@ const anteprima = ambiente.modalita !== 'rilascio';
     {!ambiente.indicizzabile && <meta name="robots" content="noindex, nofollow" />}
     {canonico && <link rel="canonical" href={canonico} />}
     <meta name="format-detection" content="telephone=no" />
-    <meta name="theme-color" content="#fbf8f3" />
+    <meta name="theme-color" content="#ffffff" />
     <link rel="icon" href={marchio.favicon} type={marchio.faviconTipo} />
     <link rel="preload" href={bodoni} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={bodoniCorsivo} as="font" type="font/woff2" crossorigin />
@@ -63,20 +64,20 @@ const anteprima = ambiente.modalita !== 'rilascio';
     {datiStrutturati && <script type="application/ld+json" set:html={JSON.stringify(datiStrutturati)} />}
     <script is:inline>document.documentElement.classList.add('js');</script>
   </head>
-  <body>
+  <body id="top">
     <a class="salta" href="#contenuto">{t.saltaContenuto}</a>
 
     {anteprima && (
       <div class="avviso-anteprima" role="note">
-        <a class="contenitore avviso-anteprima__link" href="#nota-anteprima">
-          <span class="avviso-anteprima__etichetta">{t.anteprima.etichetta}</span>
-          <span class="avviso-anteprima__testo">{ambiente.modalita === 'simulazione' ? t.anteprima.simulazione : t.anteprima.breve}</span>
-          <span class="avviso-anteprima__azione sottolineato">{t.anteprima.dettagli}</span>
-        </a>
+        <p class="avviso-anteprima__interno">
+          <span class="avviso-anteprima__etichetta"><span class="solo-largo">{t.anteprima.etichetta}</span><span class="solo-stretto">{t.anteprima.etichettaBreve}</span></span>
+          <span class="avviso-anteprima__testo"><span class="solo-largo">{ambiente.modalita === 'simulazione' ? t.anteprima.simulazione : t.anteprima.breve}</span><span class="solo-stretto">{ambiente.modalita === 'simulazione' ? 'Simulazione' : t.anteprima.brevissimo}</span></span>
+          <a class="avviso-anteprima__azione" href="#nota-anteprima">{t.anteprima.dettagli}</a>
+        </p>
       </div>
     )}
 
-    <Intestazione base={home ? '' : '/'} />
+    <Intestazione home={home} />
 
     <main id="contenuto" tabindex="-1">
       <slot />
@@ -96,6 +97,7 @@ const anteprima = ambiente.modalita !== 'rilascio';
       </aside>
     )}
 
-    <Piede />
+    <Piede home={home} />
+    {home && <Barra />}
   </body>
 </html>

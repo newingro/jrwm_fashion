@@ -110,7 +110,7 @@ export function verificaRilascio({ radice = process.cwd(), ambiente }) {
     blocca('Recapiti', 'showroom.indicazioni non è un URL di indicazioni Google Maps (maps/dir/?api=1&destination=…).');
   }
   if (s.indicazioni && !/140%2F17|140\/17/.test(s.indicazioni)) blocca('Recapiti', 'Il link indicazioni non contiene il civico 140/17.');
-  if (s.orari === null) avvisa('Recapiti', 'Orari non forniti: il sito mostra “Per conoscere gli orari, chiamaci prima di partire.”', 'Se JRWM fornisce gli orari, inseriscili in showroom.orari come elenco di righe.');
+  if (s.orari === null) avvisa('Recapiti', 'Orari non forniti: il sito mostra “Per gli orari di oggi, chiamaci prima di partire.”', 'Se JRWM fornisce gli orari, inseriscili in showroom.orari come elenco di righe.');
   if (s.modalitaVisita === null) avvisa('Recapiti', 'Modalità di visita non confermata: il sito non indica appuntamenti o requisiti di accesso.');
   const testoDati = JSON.stringify(azienda);
   if (/barcellona/i.test(testoDati) || /752025/.test(testoDati)) blocca('Recapiti', 'Nei dati compaiono il vecchio indirizzo o il vecchio numero.');
@@ -176,8 +176,8 @@ export function verificaRilascio({ radice = process.cwd(), ambiente }) {
     }
     const hero = online.filter((v) => v.section === 'hero');
     const look = online.filter((v) => v.section === 'lookbook');
-    if (!hero.length) blocca('Foto', 'Nessuna copertina approvata per l’apertura.', 'Serve uno scatto orizzontale autorizzato (o un’immagine IA autorizzata come ispirazione, che resterà etichettata).');
-    if (!look.length) blocca('Foto', 'Nessuno scatto approvato per il lookbook.', 'Servono da 3 a 6 capi reali in verticale 4:5, oppure immagini IA autorizzate come ispirazione.');
+    if (!hero.length) blocca('Foto', 'Nessuna copertina approvata per l’apertura.', 'Serve uno scatto autorizzato in formato quadrato, con viso, mano e risvolto leggibili a 390 e a 1440 px (o un’immagine IA autorizzata come ispirazione, che resterà etichettata). Senza copertina l’apertura esce solo testo.');
+    if (!look.length) blocca('Foto', 'Nessuno scatto approvato per il lookbook.', 'Servono capi reali in verticale 4:5 (la griglia accetta qualsiasi numero), oppure immagini IA autorizzate come ispirazione. Senza foto approvate la sezione e la sua voce di menu vengono omesse.');
     else if (look.length < 3) avvisa('Foto', `Solo ${look.length} scatti approvati per il lookbook (consigliati almeno 3).`);
     if (online.some((v) => v.origin === 'ai')) {
       manuali.push('Le immagini IA approvate restano etichettate come illustrative: conferma scritta di JRWM che sono autorizzate come ispirazione e non rappresentano prodotti.');
