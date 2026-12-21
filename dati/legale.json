@@ -1,0 +1,36 @@
+{
+  "_istruzioni": "Scheda da completare con il titolare (JRWM S.r.l.) e con i fornitori di hosting e posta. null = dato non ancora fornito (in anteprima compare una nota di revisione, il rilascio resta bloccato). false = confermato che non si applica. Inserire solo dati confermati per iscritto. Le date in 'aggiornamento' vanno cambiate ogni volta che il testo pubblicato cambia.",
+  "aggiornamento": {
+    "privacy": "2026-12-18",
+    "cookie": "2026-12-18",
+    "noteLegali": "2026-12-18"
+  },
+  "privacy": {
+    "dpo": null,
+    "hosting": {
+      "fornitore": null,
+      "ubicazioneDati": null,
+      "datiNeiLog": null,
+      "conservazioneLog": null
+    },
+    "posta": {
+      "fornitore": null,
+      "conservazioneRichieste": null
+    },
+    "altriDestinatari": null,
+    "trasferimentiExtraSEE": null,
+    "basiGiuridiche": {
+      "stato": "proposta",
+      "navigazione": "legittimo interesse del titolare a rendere disponibile il sito e a proteggerlo da abusi (art. 6, par. 1, lett. f del Regolamento UE 2016/679)",
+      "richieste": "esecuzione di misure precontrattuali adottate su tua richiesta, ad esempio per organizzare una visita in showroom (art. 6, par. 1, lett. b), e legittimo interesse del titolare a rispondere alle richieste generiche (art. 6, par. 1, lett. f)"
+    },
+    "decisioniAutomatizzate": null
+  },
+  "cookie": {
+    "verificaAmbienteFinale": null,
+    "strumentiHosting": null
+  },
+  "noteLegali": {
+    "titolaritaContenuti": null
+  }
+}

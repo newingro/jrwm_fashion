@@ -1,0 +1,8 @@
+{
+  "_istruzioni": "Decisioni da prendere con JRWM prima di sostituire il sito attuale. null = non ancora deciso (il rilascio resta bloccato). Compilare con la decisione approvata e la data, ad esempio: \"Approvato da … il …: …\". Nessuna modifica a dominio, DNS e posta fa parte di questo progetto.",
+  "dominioCanonico": null,
+  "versioneInglese": null,
+  "redirectVecchieRotte": null,
+  "backupSitoAttuale": null,
+  "verificaIndicazioniTelefono": null
+}

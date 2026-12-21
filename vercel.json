@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    {
+      "source": "/:extra((?:%[0-9A-Fa-f]{2}|[^A-Za-z0-9/])+){/}?",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/:pagina(privacy|cookie|note-legali){/}?:extra((?:%[0-9A-Fa-f]{2}|[^A-Za-z0-9/])+){/}?",
+      "destination": "/:pagina/",
+      "permanent": false
+    }
+  ]
+}

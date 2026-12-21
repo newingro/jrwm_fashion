@@ -1,0 +1,54 @@
+---
+// Footer: fondo bianco, filetto grigio, logo nero, dati societari confermati e link legali.
+// I dati da visura ancora mancanti stanno nelle note legali (con nota di revisione in anteprima).
+import { marchio } from '../config/marchio';
+import { azienda } from '../lib/sito';
+import { it as t } from '../testi/it';
+
+interface Props {
+  home: boolean;
+}
+const { home } = Astro.props;
+const soc = azienda.societa;
+const f = t.footer;
+const l = t.legale;
+
+// Dati societari (art. 2250 c.c.): si mostrano solo quelli forniti.
+// null = non ancora fornito; false = confermato che non si applica.
+const righe: string[] = [];
+if (soc.sedeLegale) righe.push(`${l.sede}: ${soc.sedeLegale}`);
+if (soc.registroImpreseUfficio && soc.numeroIscrizione) righe.push(`${l.registro} ${soc.registroImpreseUfficio}, ${l.numero} ${soc.numeroIscrizione}`);
+if (soc.rea) righe.push(`${l.rea} ${soc.rea}`);
+if (soc.capitaleVersatoDaBilancio) righe.push(`${l.capitale} ${soc.capitaleVersatoDaBilancio}`);
+if (soc.socioUnico === true) righe.push(l.socioUnico);
+if (soc.inLiquidazione === true) righe.push(l.inLiquidazione);
+if (typeof soc.direzioneCoordinamento === 'string' && soc.direzioneCoordinamento) righe.push(`${l.direzione} ${soc.direzioneCoordinamento}`);
+
+const fiscale =
+  azienda.codiceFiscale === azienda.partitaIva
+    ? [`${f.partitaIvaCf} ${azienda.partitaIva}`]
+    : [`${f.partitaIva} ${azienda.partitaIva}`, `${f.codiceFiscale} ${azienda.codiceFiscale}`];
+
+const larghezzaLogo = 95;
+const altezzaLogo = Math.round((marchio.altezza / marchio.larghezza) * larghezzaLogo);
+---
+<footer class="piede">
+  <div class="contenitore piede__interno">
+    <a class="piede__logo" href={home ? '#top' : '/'}>
+      <img src={marchio.logoScuro} alt={home ? t.nav.home : t.nav.homeInterna} width={larghezzaLogo} height={altezzaLogo} />
+    </a>
+    <p class="piede__dati">
+      <span>{azienda.ragioneSociale}</span>
+      {fiscale.map((r) => <><span class="piede__barra" aria-hidden="true">/</span><span class="sr-only">, </span><span>{r}</span></>)}
+      {righe.map((r) => <><span class="piede__barra" aria-hidden="true">/</span><span class="sr-only">, </span><span>{r}</span></>)}
+      {soc.pec && <><span class="piede__barra" aria-hidden="true">/</span><span>{l.pec} <a href={`mailto:${soc.pec}`}>{soc.pec}</a></span></>}
+    </p>
+    <nav class="piede__legale" aria-label={f.etichetta}>
+      <ul>
+        <li><a class="link-nav" href="/privacy/">{f.privacy}</a></li>
+        <li><a class="link-nav" href="/cookie/">{f.cookie}</a></li>
+        <li><a class="link-nav" href="/note-legali/">{f.noteLegali}</a></li>
+      </ul>
+    </nav>
+  </div>
+</footer>

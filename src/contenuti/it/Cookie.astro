@@ -1,0 +1,93 @@
+---
+// Pagina cookie basata su ciò che il sito fa davvero (verificato con npm test e,
+// sull'hosting definitivo, con npm run verifica:ambiente). Riferimenti: Garante,
+// FAQ cookie e linee guida del 10 giugno 2021.
+import NotaRevisione from '../../components/NotaRevisione.astro';
+import { ambiente, legale } from '../../lib/sito';
+
+type Strumento = { nome: string; finalita: string; durata: string; fornitore: string };
+const strumenti = legale.cookie.strumentiHosting as null | Strumento[];
+const verifica = legale.cookie.verificaAmbienteFinale as null | string;
+---
+{ambiente.noteRevisione && (
+  <NotaRevisione>
+    Bozza da rivedere con JRWM S.r.l. Riferimenti: Garante privacy, FAQ sui cookie e linee guida del 10 giugno 2021. La
+    descrizione vale per il codice di questo sito; cookie e intestazioni dell’hosting definitivo vanno verificati prima
+    della pubblicazione.
+  </NotaRevisione>
+)}
+
+<p>
+  Questa pagina descrive i cookie e gli altri strumenti che il sito di JRWM Fashion usa sul tuo dispositivo, le loro
+  finalità, la loro durata e i collegamenti verso servizi esterni.
+</p>
+
+<h2>In breve</h2>
+<ul>
+  <li>Il sito non usa cookie di profilazione, di statistica o di marketing, né pixel o tag di terze parti.</li>
+  <li>Non salva informazioni nel tuo browser: nessun localStorage, sessionStorage o database locale.</li>
+  <li>Caratteri tipografici e immagini arrivano dallo stesso dominio del sito: niente font remoti, widget o mappe incorporate.</li>
+  <li>Per questo non ti chiediamo alcun consenso e non trovi un banner.</li>
+</ul>
+
+<h2>Strumenti rilevati</h2>
+{strumenti === null && (
+  <NotaRevisione>
+    Verifica sulla versione di prova in locale: nessun cookie impostato, nessuna archiviazione nel browser, nessuna
+    richiesta a domini esterni prima di un clic. Ripetere la verifica sull’hosting e sulla CDN definitivi (intestazioni
+    Set-Cookie comprese) con npm run verifica:ambiente e riportare qui l’esito.
+  </NotaRevisione>
+)}
+{strumenti && strumenti.length === 0 && (
+  <p>
+    Nella verifica dell’ambiente pubblico{verifica ? ` (${verifica})` : ''} il sito non ha impostato alcun cookie né
+    salvato dati nel browser.
+  </p>
+)}
+{strumenti && strumenti.length > 0 && (
+  <>
+    <p>
+      Il sito usa solo i seguenti cookie tecnici, impostati dal fornitore di hosting per il funzionamento e la sicurezza
+      del servizio. Non richiedono il consenso.{verifica ? ` Verifica: ${verifica}.` : ''}
+    </p>
+    <div class="tabella">
+      <table>
+        <thead>
+          <tr><th scope="col">Nome</th><th scope="col">Finalità</th><th scope="col">Durata</th><th scope="col">Fornitore</th></tr>
+        </thead>
+        <tbody>
+          {strumenti.map((c) => (
+            <tr><td>{c.nome}</td><td>{c.finalita}</td><td>{c.durata}</td><td>{c.fornitore}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </>
+)}
+
+<h2>Collegamenti esterni</h2>
+<p>
+  I link “Come arrivare”, “Apri indicazioni” e “Scheda Google Maps” aprono Google Maps in una nuova scheda. Prima del
+  clic il sito non carica nulla da Google. Dopo il clic sei su un servizio di Google, che può usare cookie secondo le
+  proprie regole, descritte in{' '}
+  <a href="https://policies.google.com/technologies/cookies?hl=it" rel="noreferrer">policies.google.com</a>.
+</p>
+<p>
+  I link al numero di telefono e all’indirizzo email aprono l’app del tuo dispositivo: il sito non riceve nulla di quello
+  che scrivi o del numero da cui chiami.
+</p>
+
+<h2>Come gestire i cookie</h2>
+<p>
+  Puoi vedere, bloccare o cancellare i cookie dalle impostazioni del browser. Per questo sito non cambia nulla: funziona
+  allo stesso modo anche con i cookie disattivati.
+</p>
+
+<h2>Se in futuro cambierà qualcosa</h2>
+<p>
+  Se verranno introdotti strumenti che richiedono il consenso, resteranno disattivati finché non avrai scelto. Potrai
+  rifiutarli con la stessa facilità con cui li accetti, scegliere per singola finalità e cambiare idea in qualsiasi
+  momento. Questa pagina verrà aggiornata prima della loro attivazione.
+</p>
+
+<p>Per sapere come trattiamo i dati personali leggi l’<a href="/privacy/">informativa privacy</a>.</p>

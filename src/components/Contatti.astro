@@ -1,0 +1,99 @@
+---
+// 03 / Dove siamo: fondo bianco, dati e pulsanti a sinistra, facciata a destra.
+// Su smartphone i recapiti vengono prima dell'immagine. Un'unica fonte: dati/azienda.json.
+import Freccia from './Freccia.astro';
+import LinkEsterno from './LinkEsterno.astro';
+import { azienda, immagini, mailto, indirizzoCompleto, numeriSezioni } from '../lib/sito';
+import { it as t } from '../testi/it';
+
+const s = azienda.showroom;
+const foto = immagini.facciata;
+const c = t.contatti;
+---
+<section id="contatti" class:list={['contatti', 'sezione', { 'contatti--con-foto': foto }]} aria-labelledby="contatti-titolo">
+  <div class="contenitore contatti__griglia">
+    <div class="contatti__testo">
+      <p class="occhiello"><span>{numeriSezioni.contatti}</span><span class="occhiello__separatore" aria-hidden="true">/</span><span class="sr-only">, </span><span>{c.occhiello}</span></p>
+      <h2 id="contatti-titolo" class="titolo-sezione" tabindex="-1">{c.titolo.riga} <em>{c.titolo.corsivo}</em></h2>
+
+      <address class="contatti__dati">
+        <p class="contatti__indirizzo" data-indirizzo>
+          <span>{s.via}</span><span class="contatti__a-capo">, </span><span>{s.cap} {s.citta} ({s.provincia})</span>
+        </p>
+        {s.orari && s.orari.length > 0 ? (
+          <div class="contatti__orari">
+            <p class="contatti__etichetta">{c.orari}</p>
+            <ul>{s.orari.map((r) => <li>{r}</li>)}</ul>
+          </div>
+        ) : (
+          <p class="contatti__orari">{c.orariAssenti}</p>
+        )}
+        {s.modalitaVisita && <p class="contatti__visita">{s.modalitaVisita}</p>}
+        <p class="contatti__recapiti">
+          <a class="contatti__link" href={s.tel} data-action="chiamata" data-position="contatti"><span class="sr-only">{c.telefono}: </span>{s.telefono}</a>
+          <a class="contatti__link" href={mailto} data-action="email" data-position="contatti"><span class="sr-only">{c.email}: </span>{s.email}</a>
+        </p>
+      </address>
+
+      <div class="contatti__azioni" data-azioni-contatti>
+        <LinkEsterno class="pulsante pulsante--nero link-freccia" href={s.indicazioni} data-action="indicazioni" data-position="contatti">
+          <span>{c.maps}</span><Freccia />
+        </LinkEsterno>
+        <button class="link-sottolineato contatti__copia" type="button" data-copia={indirizzoCompleto} data-action="copia-indirizzo" data-position="contatti" hidden>
+          {c.copia}
+        </button>
+      </div>
+      <p class="sr-only" aria-live="polite" data-copia-esito data-testo={c.copiato}></p>
+    </div>
+
+    {foto && (
+      <figure class="contatti__foto">
+        <img
+          class="jrwm-photo"
+          src={foto.src}
+          srcset={foto.srcset}
+          sizes="(min-width: 100rem) 50rem, (min-width: 48rem) 48vw, calc(100vw - 2.5rem)"
+          width={foto.larghezza}
+          height={foto.altezza}
+          alt={foto.alt}
+          loading="lazy"
+          decoding="async"
+          style={`--pos-desktop: ${foto.posizioneDesktop}; --pos-mobile: ${foto.posizioneMobile};`}
+        />
+        {foto.ia && <figcaption class="didascalia">{t.didascalieIA.contatti}</figcaption>}
+      </figure>
+    )}
+  </div>
+</section>
+
+<script>
+  // “Copia indirizzo”: conferma solo se la copia riesce; altrimenti seleziona
+  // l'indirizzo perché si possa copiare a mano. Senza script il pulsante resta nascosto.
+  const pulsante = document.querySelector<HTMLButtonElement>('[data-copia]');
+  const esito = document.querySelector<HTMLElement>('[data-copia-esito]');
+  const indirizzo = document.querySelector<HTMLElement>('[data-indirizzo]');
+  if (pulsante && esito && indirizzo) {
+    pulsante.hidden = false;
+    let timer = 0;
+    const seleziona = () => {
+      const r = document.createRange();
+      r.selectNodeContents(indirizzo);
+      const sel = getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(r);
+    };
+    pulsante.addEventListener('click', async () => {
+      esito.textContent = '';
+      try {
+        if (!navigator.clipboard?.writeText) throw new Error('appunti non disponibili');
+        await navigator.clipboard.writeText(pulsante.dataset.copia || '');
+        esito.textContent = esito.dataset.testo || '';
+        pulsante.classList.add('contatti__copia--fatto');
+        clearTimeout(timer);
+        timer = window.setTimeout(() => pulsante.classList.remove('contatti__copia--fatto'), 2500);
+      } catch {
+        seleziona();
+      }
+    });
+  }
+</script>

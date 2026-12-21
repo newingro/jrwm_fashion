@@ -1,0 +1,34 @@
+{
+  "brand": "JRWM Fashion",
+  "ragioneSociale": "JRWM S.r.l.",
+  "partitaIva": "02438350973",
+  "codiceFiscale": "02438350973",
+  "sitoEsistente": "https://www.jrwmfashion.com/",
+  "showroom": {
+    "via": "Via Chemnitz, 140/17",
+    "cap": "59100",
+    "citta": "Prato",
+    "provincia": "PO",
+    "paese": "IT",
+    "telefono": "0574 149 0689",
+    "tel": "tel:+3905741490689",
+    "email": "info@jrwmfashion.com",
+    "maps": "https://maps.app.goo.gl/zj74QpbXUJ1krRQJ9",
+    "indicazioni": "https://www.google.com/maps/dir/?api=1&destination=JRWM%20Srl%2C%20Via%20Chemnitz%20140%2F17%2C%2059100%20Prato%2C%20Italia&destination_place_id=ChIJ91UOBp1ZKhMRB2DZhn5qYk4",
+    "orari": null,
+    "modalitaVisita": null
+  },
+  "societa": {
+    "sedeLegale": null,
+    "registroImpreseUfficio": null,
+    "numeroIscrizione": null,
+    "rea": null,
+    "capitaleVersatoDaBilancio": null,
+    "socioUnico": null,
+    "inLiquidazione": null,
+    "direzioneCoordinamento": null,
+    "pec": null,
+    "contattoPrivacy": null
+  },
+  "approvazioni": {"recapiti": false, "datiSocietari": false, "logo": false, "testiLegali": false, "verificaHosting": false, "media": false}
+}

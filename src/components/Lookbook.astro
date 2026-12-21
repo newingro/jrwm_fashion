@@ -1,0 +1,239 @@
+---
+// 01 / Lookbook: foto 4:5 in bianco e nero. Un solo pulsante per immagine apre foto
+// e testo nell'ingrandimento. Funziona con qualsiasi numero di foto (vedi griglia.mjs).
+// Senza script i pulsanti restano disattivati e il testo di ogni dettaglio compare
+// sotto la foto: nessun link porta al file originale, che può essere a colori.
+import Icona from './Icona.astro';
+import Freccia from './Freccia.astro';
+import { immagini, numero, numeriSezioni } from '../lib/sito';
+import { disposizione, misure } from '../lib/griglia.mjs';
+import { it as t } from '../testi/it';
+
+const foto = immagini.lookbook;
+const posti = disposizione(foto.length);
+const conIA = foto.some((f) => f.ia);
+const l = t.lookbook;
+const intro = foto.length === 3 ? l.testoTre : l.testo;
+const didascaliaIA = foto.length === 1 ? t.didascalieIA.lookbookUna : t.didascalieIA.lookbook;
+---
+<section id="lookbook" class="lookbook sezione" aria-labelledby="lookbook-titolo">
+  <div class="contenitore">
+    <div class="lookbook__testa">
+      <div>
+        <p class="occhiello"><span>{numeriSezioni.lookbook}</span><span class="occhiello__separatore" aria-hidden="true">/</span><span class="sr-only">, </span><span>{l.occhiello}</span></p>
+        <h2 id="lookbook-titolo" class="titolo-sezione">{l.titolo.riga} <em>{l.titolo.corsivo}</em></h2>
+      </div>
+      <p class="lookbook__intro">{intro}</p>
+    </div>
+
+    <ol class="lookbook__griglia" data-galleria>
+      {foto.map((f, i) => (
+        <li class:list={['lookbook__voce', `d-${posti[i].desktop}`, `m-${posti[i].mobile}`]}>
+          <button
+            class="lookbook__link"
+            type="button"
+            disabled
+            data-voce
+            data-src={f.src}
+            data-titolo={f.titolo}
+            data-testo={f.descrizione ?? ''}
+            data-numero={numero(i + 1)}
+            data-srcset={f.srcset}
+            data-larghezza={f.larghezza}
+            data-altezza={f.altezza}
+            data-ia={f.ia ? 'si' : 'no'}
+            data-colore={f.colore ? 'si' : 'no'}
+          >
+            <span class="lookbook__cornice" style={`--pos-desktop: ${f.posizioneDesktop}; --pos-mobile: ${f.posizioneMobile};`}>
+              <img
+                class="jrwm-photo"
+                src={f.src}
+                srcset={f.srcset}
+                sizes={misure(posti[i])}
+                width={f.larghezza}
+                height={f.altezza}
+                alt={f.alt}
+                loading="lazy"
+                decoding="async"
+              />
+            </span>
+            <span class="lookbook__didascalia">
+              <span class="lookbook__nome">{f.titolo}</span>
+              <span class="sr-only">, {l.apri}</span>
+              {f.descrizione && posti[i].desktop === 'intero' && <span class="lookbook__estratto" aria-hidden="true">{f.descrizione}</span>}
+              <Icona nome="piu" class="lookbook__piu" />
+            </span>
+          </button>
+          {f.descrizione && <p class="lookbook__descrizione">{f.descrizione}</p>}
+        </li>
+      ))}
+    </ol>
+
+    {conIA && <p class="didascalia lookbook__nota">{didascaliaIA}</p>}
+  </div>
+
+  <dialog class="lightbox" data-lightbox aria-label={t.lightbox.etichetta}>
+    <div class="lightbox__barra">
+      <p class="lightbox__contatore" aria-hidden="true"><span data-attuale></span> / <span data-totale></span></p>
+      <p class="sr-only" aria-live="polite" data-stato></p>
+      <button class="lightbox__chiudi" type="button" data-chiudi>
+        <span>{t.lightbox.chiudi}</span><Icona nome="chiudi" />
+      </button>
+    </div>
+    <figure class="lightbox__figura" data-figura>
+      <img class="jrwm-photo" data-immagine alt="" sizes="(orientation: portrait) 100vw, 64vh" />
+    </figure>
+    <div class="lightbox__piede">
+      <button class="lightbox__nav link-freccia link-freccia--sinistra" type="button" data-precedente>
+        <Freccia direzione="sinistra" /><span>{t.lightbox.precedente}</span>
+      </button>
+      <div class="lightbox__didascalia">
+        <p class="lightbox__titolo"><span class="lightbox__numero" data-numero></span> <span data-titolo></span></p>
+        <p class="lightbox__testo" data-testo></p>
+        <p class="lightbox__ia didascalia" data-nota-ia hidden>{t.didascalieIA.lookbookUna}</p>
+        <p class="lightbox__azioni">
+          <button class="lightbox__colore link-sottolineato" type="button" aria-pressed="false" data-colore data-bn={t.lightbox.biancoNero} hidden>
+            <span data-colore-testo>{t.lightbox.colore}</span>
+          </button>
+          <a class="link-sottolineato link-freccia" href="#contatti" data-dove><span>{t.lightbox.dove}</span><Freccia direzione="giu" /></a>
+        </p>
+      </div>
+      <button class="lightbox__nav link-freccia link-freccia--destra" type="button" data-successiva>
+        <span>{t.lightbox.successiva}</span><Freccia direzione="destra" />
+      </button>
+    </div>
+  </dialog>
+</section>
+
+<script>
+  // Dialog nativo per ingrandire il lookbook. Nessun dato interno: tutto si legge
+  // dal markup. Senza dialog nativo i pulsanti restano disattivati e i testi visibili.
+  const sezione = document.getElementById('lookbook');
+  const galleria = document.querySelector<HTMLElement>('[data-galleria]');
+  const dialog = document.querySelector<HTMLDialogElement>('[data-lightbox]');
+
+  if (galleria && dialog && typeof dialog.showModal === 'function') {
+    const voci = Array.from(galleria.querySelectorAll<HTMLButtonElement>('[data-voce]'));
+    const $ = <T extends Element>(sel: string) => dialog.querySelector<T>(sel)!;
+    const img = $<HTMLImageElement>('[data-immagine]');
+    const figura = $<HTMLElement>('[data-figura]');
+    const attuale = $<HTMLElement>('[data-attuale]');
+    const totale = $<HTMLElement>('[data-totale]');
+    const stato = $<HTMLElement>('[data-stato]');
+    const numero = $<HTMLElement>('[data-numero]');
+    const titolo = $<HTMLElement>('[data-titolo]');
+    const testo = $<HTMLElement>('[data-testo]');
+    const notaIA = $<HTMLElement>('[data-nota-ia]');
+    const colore = $<HTMLButtonElement>('[data-colore]');
+    const coloreTesto = $<HTMLElement>('[data-colore-testo]');
+    const dove = $<HTMLAnchorElement>('[data-dove]');
+    const chiudi = $<HTMLButtonElement>('[data-chiudi]');
+    const precedente = $<HTMLButtonElement>('[data-precedente]');
+    const successiva = $<HTMLButtonElement>('[data-successiva]');
+    const testiColore = { colore: coloreTesto.textContent || '', bn: colore.dataset.bn || '' };
+    const n = voci.length;
+    const due = (x: number) => String(x).padStart(2, '0');
+    let corrente = 0;
+    let origine: HTMLElement | null = null;
+    let versoContatti = false;
+
+    totale.textContent = due(n);
+    precedente.hidden = successiva.hidden = n < 2;
+
+    const vista = (originale: boolean) => {
+      if (originale) img.dataset.view = 'original';
+      else delete img.dataset.view;
+      colore.setAttribute('aria-pressed', String(originale));
+      coloreTesto.textContent = originale ? testiColore.bn : testiColore.colore;
+    };
+
+    const mostra = (i: number) => {
+      corrente = (i + n) % n;
+      const v = voci[corrente];
+      const miniatura = v.querySelector('img')!;
+      img.removeAttribute('src');
+      img.srcset = v.dataset.srcset || '';
+      img.src = v.dataset.src || '';
+      img.width = Number(v.dataset.larghezza);
+      img.height = Number(v.dataset.altezza);
+      img.alt = miniatura.alt;
+      attuale.textContent = due(corrente + 1);
+      numero.textContent = v.dataset.numero || '';
+      titolo.textContent = v.dataset.titolo || '';
+      testo.textContent = v.dataset.testo || '';
+      testo.hidden = !v.dataset.testo;
+      notaIA.hidden = v.dataset.ia !== 'si';
+      // “Vedi a colori” solo per foto autentiche approvate, mai per immagini IA o monocromatiche.
+      colore.hidden = v.dataset.colore !== 'si';
+      vista(false);
+      stato.textContent = `${corrente + 1} di ${n}: ${v.dataset.titolo}`;
+    };
+
+    sezione?.classList.add('lookbook--attivo');
+    voci.forEach((v, i) => {
+      v.disabled = false;
+      v.setAttribute('aria-haspopup', 'dialog');
+      v.addEventListener('click', () => {
+        origine = v;
+        versoContatti = false;
+        mostra(i);
+        document.documentElement.classList.add('lightbox-aperto');
+        dialog.showModal();
+        chiudi.focus();
+      });
+    });
+
+    dialog.addEventListener('close', () => {
+      document.documentElement.classList.remove('lightbox-aperto');
+      if (versoContatti) {
+        const meta = document.getElementById('contatti');
+        const titoloContatti = document.getElementById('contatti-titolo');
+        meta?.scrollIntoView({ block: 'start' });
+        titoloContatti?.focus({ preventScroll: true });
+        history.replaceState(null, '', '#contatti');
+      } else {
+        origine?.focus();
+      }
+    });
+    chiudi.addEventListener('click', () => dialog.close());
+    precedente.addEventListener('click', () => mostra(corrente - 1));
+    successiva.addEventListener('click', () => mostra(corrente + 1));
+    colore.addEventListener('click', () => vista(img.dataset.view !== 'original'));
+    dove.addEventListener('click', (e) => {
+      e.preventDefault();
+      versoContatti = true;
+      dialog.close();
+    });
+    dialog.addEventListener('keydown', (e) => {
+      if (n < 2) return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        mostra(corrente + 1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        mostra(corrente - 1);
+      }
+    });
+    // Clic sullo sfondo (fuori da immagine e controlli) chiude.
+    dialog.addEventListener('click', (e) => {
+      if (e.target === dialog || e.target === figura) dialog.close();
+    });
+
+    // Scorrimento orizzontale col dito: opzione in più rispetto ai pulsanti.
+    let x0: number | null = null;
+    let y0 = 0;
+    figura.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') return;
+      x0 = e.clientX;
+      y0 = e.clientY;
+    });
+    figura.addEventListener('pointerup', (e) => {
+      if (x0 === null || n < 2) return;
+      const dx = e.clientX - x0;
+      const dy = e.clientY - y0;
+      x0 = null;
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) mostra(corrente + (dx < 0 ? 1 : -1));
+    });
+    figura.addEventListener('pointercancel', () => (x0 = null));
+  }
+</script>

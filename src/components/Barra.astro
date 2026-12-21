@@ -1,0 +1,68 @@
+---
+// Barra compatta in basso (solo smartphone): compare dopo aver superato i pulsanti
+// dell'apertura, mai all'ingresso. Sparisce quando tornano visibili quei pulsanti,
+// quando si vede il blocco contatti e con menu, tastiera o galleria aperti.
+// Senza script resta nascosta: i link normali in pagina funzionano comunque.
+import Freccia from './Freccia.astro';
+import LinkEsterno from './LinkEsterno.astro';
+import { azienda } from '../lib/sito';
+import { it as t } from '../testi/it';
+
+const s = azienda.showroom;
+---
+<div class="barra" data-barra hidden>
+  <nav class="barra__interno" aria-label={t.barra.etichetta}>
+    <LinkEsterno class="pulsante pulsante--nero link-freccia" href={s.indicazioni} data-action="indicazioni" data-position="barra">
+      <span>{t.barra.indicazioni}</span><Freccia />
+    </LinkEsterno>
+    <a class="pulsante pulsante--bordo" href={s.tel} data-action="chiamata" data-position="barra">
+      <span>{t.barra.chiama}</span><span class="sr-only">: {s.telefono}</span>
+    </a>
+  </nav>
+</div>
+
+<script>
+  const barra = document.querySelector<HTMLElement>('[data-barra]');
+  const azioni = document.querySelector<HTMLElement>('[data-azioni-apertura]');
+  const contatti = document.getElementById('contatti');
+  if (barra && azioni && contatti && 'IntersectionObserver' in window) {
+    const radice = document.documentElement;
+    const mobile = matchMedia('(max-width: 47.99rem)');
+    let superate = false; // i pulsanti dell'apertura sono sopra la finestra
+    let contattiVisibili = false;
+    let haScorso = false; // mai all'ingresso: serve almeno uno scorrimento
+    let tastiera = false;
+
+    const aggiorna = () => {
+      const bloccata = radice.classList.contains('menu-aperto') || radice.classList.contains('lightbox-aperto') || tastiera;
+      const mostra = mobile.matches && haScorso && superate && !contattiVisibili && !bloccata;
+      barra.classList.toggle('barra--visibile', mostra);
+      barra.inert = !mostra;
+      radice.classList.toggle('barra-attiva', mostra);
+    };
+
+    barra.hidden = false;
+    barra.inert = true;
+    new IntersectionObserver(([v]) => {
+      superate = !v.isIntersecting && v.boundingClientRect.top < 0;
+      aggiorna();
+    }).observe(azioni);
+    new IntersectionObserver(([v]) => {
+      contattiVisibili = v.isIntersecting;
+      aggiorna();
+    }, { rootMargin: '0px 0px -15% 0px' }).observe(contatti);
+    addEventListener('scroll', () => {
+      if (!haScorso) {
+        haScorso = true;
+        aggiorna();
+      }
+    }, { passive: true });
+    // Tastiera virtuale: la finestra visibile si accorcia molto.
+    window.visualViewport?.addEventListener('resize', () => {
+      tastiera = window.innerHeight - (window.visualViewport?.height ?? window.innerHeight) > 150;
+      aggiorna();
+    });
+    new MutationObserver(aggiorna).observe(radice, { attributes: true, attributeFilter: ['class'] });
+    mobile.addEventListener('change', aggiorna);
+  }
+</script>

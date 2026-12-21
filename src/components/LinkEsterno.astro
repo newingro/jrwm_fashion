@@ -1,0 +1,13 @@
+---
+// Link verso servizi esterni (Google Maps): nessuna richiesta prima del clic,
+// nessun referrer, apertura in nuova scheda dichiarata agli screen reader.
+import type { HTMLAttributes } from 'astro/types';
+import { it as t } from '../testi/it';
+
+interface Props extends HTMLAttributes<'a'> {
+  href: string;
+  servizio?: string;
+}
+const { href, servizio = 'Google Maps', class: classe, ...resto } = Astro.props;
+---
+<a href={href} class={classe} target="_blank" rel="noopener noreferrer" {...resto}><slot /><span class="sr-only"> ({servizio}, {t.esterno})</span></a>

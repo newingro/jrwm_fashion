@@ -1,0 +1,14 @@
+---
+// Icone lineari in SVG, sempre decorative: il testo accanto dà il significato.
+interface Props {
+  nome: 'piu' | 'luogo' | 'chiudi';
+  class?: string;
+}
+const { nome, class: classe = '' } = Astro.props;
+const percorsi = {
+  piu: 'M8 3v10M3 8h10',
+  luogo: 'M8 14.5s-4.5-4.3-4.5-7.6a4.5 4.5 0 0 1 9 0c0 3.3-4.5 7.6-4.5 7.6ZM8 8.6a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4Z',
+  chiudi: 'M4 4l8 8M12 4l-8 8',
+};
+---
+<svg class:list={['icona', `icona--${nome}`, classe]} viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d={percorsi[nome]} fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"></path></svg>

@@ -1,0 +1,37 @@
+---
+// 02 / Showroom: un solo grande blocco nero. Foto al 54% a sinistra, testo bianco a destra;
+// su smartphone foto sopra e testo sotto. Senza foto ammessa resta il blocco di testo.
+import Freccia from './Freccia.astro';
+import { azienda, immagini, numeriSezioni } from '../lib/sito';
+import { it as t } from '../testi/it';
+
+const foto = immagini.showroom;
+const s = t.showroom;
+---
+<section id="showroom" class:list={['showroom', foto ? 'showroom--con-foto' : 'showroom--solo-testo']} aria-labelledby="showroom-titolo">
+  {foto && (
+    <div class="showroom__foto" style={`--pos-desktop: ${foto.posizioneDesktop}; --pos-mobile: ${foto.posizioneMobile};`}>
+      <img
+        class="jrwm-photo"
+        src={foto.src}
+        srcset={foto.srcset}
+        sizes="(min-width: 48rem) 54vw, 100vw"
+        width={foto.larghezza}
+        height={foto.altezza}
+        alt={foto.alt}
+        loading="lazy"
+        decoding="async"
+        aria-describedby={foto.ia ? 'showroom-didascalia' : undefined}
+      />
+    </div>
+  )}
+  <div class="showroom__testo">
+    <p class="occhiello"><span>{numeriSezioni.showroom}</span><span class="occhiello__separatore" aria-hidden="true">/</span><span class="sr-only">, </span><span>{s.occhiello}</span></p>
+    <h2 id="showroom-titolo" class="titolo-sezione">{s.titolo.riga} <em>{s.titolo.corsivo}</em></h2>
+    <p class="showroom__paragrafo">{s.testo}</p>
+    <a class="link-sottolineato link-freccia" href={azienda.showroom.tel} data-action="chiamata" data-position="showroom">
+      <span>{s.chiama}</span><span class="sr-only">: {azienda.showroom.telefono}</span><Freccia />
+    </a>
+    {foto?.ia && <p class="didascalia showroom__didascalia" id="showroom-didascalia">{t.didascalieIA.showroom}</p>}
+  </div>
+</section>
