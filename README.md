@@ -50,6 +50,18 @@ ombra, angolo arrotondato o trasparenza decorativa). `anteprima` serve `dist/` s
 La cartella `dist/` è statica: si può aprire con qualsiasi server di file statici.
 Non va pubblicata sul dominio: è la demo, non il sito definitivo.
 
+### Anteprima online su Vercel
+
+La demo è anche su <https://jrwm-fashion-anteprima.vercel.app/>, visibile senza
+login e non indicizzata. Il progetto Vercel esegue `npm ci` e `npm run build:demo`
+e pubblica `dist/`. Non usa nessun dominio personalizzato.
+
+`vercel.json` serve solo a questa anteprima: se un link arriva con caratteri in più
+dopo l’indirizzo (per esempio `/**` o `/)` copiati da un messaggio), il visitatore
+va alla home invece che alla pagina 404. Lo stesso vale dopo `/privacy/`,
+`/cookie/` e `/note-legali/`, che riportano alla pagina giusta. Gli indirizzi
+sbagliati di altro tipo mostrano ancora la pagina 404.
+
 ## Le tre modalità
 
 | Modalità | Comando | Immagini | Indicizzazione | Note di revisione | Uscita |
@@ -148,6 +160,7 @@ scripts/        build per modalità, conversione foto, verifiche
 src/            pagine, componenti, testi, stili
 test/           prove automatiche
 docs/           collaudo, conferme necessarie, migrazione, schermate
+vercel.json     solo per l’anteprima su Vercel: reindirizzamenti dei link con caratteri in più
 ```
 
 ## Note tecniche
